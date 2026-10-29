@@ -71,7 +71,15 @@ if (!['QQBot'].includes(e?.bot?.adapter?.name) || !Config.xiuxian.setting.enable
 | `contact.peerName` | 旧版「联系主人」的显示文本，同上，改动不再有任何效果 | `魔族陌` |
 
 ::: info 关于 TextStyle
-`TextStyle` 在 `setting.yaml` 与锅巴面板里都有，但源码中暂未发现引用它的位置。
+设成 `0` 后，修仙回复会被转成**纯文本**：去掉 `**`、标题、引用符号和 `mqqapi` 行内指令，LaTeX 彩色文本还原成普通字，`***` 变成一条 `──────────────` 分隔线，每行前面加 `│`。设成 `1`（默认，也是唯一另一个取值）则保持原来的 Markdown + 可点击按钮。
+
+转换由 `model/xiuxian/tools/textStyle.js` 的 `toPlainText()` 完成，**只处理字符串**——按钮、图片这类消息段原样保留。它也不是完整的 Markdown 解析器：`-` 列表、表格、`_斜体_` 都不特殊处理。
+
+::: warning 纯文本模式会吃掉 @ 提醒
+转换第一步就是把 `<@...>` 整段删掉，所以设成 `0` 之后**不会再有 @ 提示**（初始化、升级等需要 ping 的回复都变成纯文字）。另外消息本身仍然是以 Markdown 消息段发出去的，只是内容变成了纯文本。
+:::
+
+QQ 端 Markdown 渲染异常、或用了不支持 Markdown 的适配器时，把它改成 `0` 会正常很多。
 :::
 
 ## 帮助指令

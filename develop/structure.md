@@ -58,18 +58,21 @@ Mozu-Plugin/
 │       ├── index.js       # 统一出口
 │       └── tools/
 │           ├── notify.js       # 宗门名称/简介审核通知（私聊主人）
+│           ├── textStyle.js    # Markdown 转普通文本（TextStyle: 0 时使用）
 │           └── xiuxianText.js  # 指令文案与回复拼装
 ├── public/                # 不参与打包的静态资源（字体 / Mo.png / favicon.ico）
-│   └── fonts/loli.ttf     # 管理台全局字体（约 10.8 MB）
+│   └── fonts/loli.ttf     # 管理台可选字体 Loli（默认用系统字体）
 ├── scripts/backup.js      # 离线 Redis 备份 / 还原脚本
 ├── server/
 │   ├── index.js           # Express 入口（监听 0.0.0.0，端口取自 login.yaml）
 │   ├── router/            # /api 路由（index / auth / about / xiuxian）
 │   ├── controllers/       # 路由对应的业务实现
+│   ├── utils/xiuxianActive.js # 活跃分析：多区间趋势、昨日新增
 │   └── static/            # 【构建产物目录】Vue3 管理台打包输出
 ├── src/                   # Vue3 管理台源码（App.vue / main.js / router / views）
-│   ├── composables/       # 组合式函数（useGlassPointer：卡片指针高光）
-│   └── styles/            # 全局样式（liquid-glass.css：玻璃拟态主题）
+│   ├── composables/       # 组合式函数（useGlassPointer 指针高光、useAppearance 外观偏好）
+│   ├── styles/            # 全局样式（liquid-glass 玻璃拟态、appearance 外观、settings 设置页）
+│   └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
 ├── tools/
 │   └── translateChinaNum.js # 中文数字转阿拉伯数字（群管解析禁言时长）
 ├── guoba.support.js       # 锅巴面板对接入口
@@ -225,7 +228,11 @@ Mozu-Plugin/
 | 登录 | `views/login.vue` |
 | 首页 | `views/index.vue` |
 | 修仙 | `views/xiuxian.vue`，子页 `home` / `backup` / `config` / `cdk` / `player` / `sect` |
-| 设置 | `views/settings.vue` |
+| 设置 | `views/settings.vue`（外壳，默认跳到 `appearance`），子页 `settings/appearance.vue`（外观）、`settings/security.vue`（安全） |
 | 关于 | `views/about.vue` |
+
+外观偏好由 `composables/useAppearance.js` 统一管理，存在 `localStorage` 的 `mozu:panel:appearance:v1`，通过 CSS 变量作用到 `styles/appearance.css`；这两处都不经过后端。
+
+路由守卫除了「无 token 跳登录页」，还会把**已登录却访问 `/login`** 的用户直接送到 `/xiuxian`——早期版本这里回跳来源路径，从根路径进来时会来回弹，形成重定向循环。
 
 改完前端需要重新执行 `pnpm build`，产物会覆盖 `server/static`，刷新页面即可看到效果。

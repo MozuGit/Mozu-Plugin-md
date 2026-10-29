@@ -45,6 +45,8 @@ Mozu-Plugin/
 
 ::: tip `default` 与 `config` 的关系
 仓库里只带 `default` 目录（`/config/*/config` 已在 `.gitignore` 中忽略）。插件加载时如果缺少 `config/<层>/config/*.yaml`，会自动从 `default/` 复制一份；读取时以 `default` 为基底、用 `config` 覆盖同名键。所以：**改配置改 `config` 目录，不要改 `default`**；删掉某个键会回落成默认值，删掉整个文件则下次加载会重新复制一份默认文件。
+
+另外，`config` 里某个键被写成**空值**（`null` / 留空）时，也会被 `default` 里的值顶替，不会真的读成空。想「清空」某个列表请显式写 `[]`。
 :::
 
 ## 一、通用配置 `config/config/`

@@ -50,9 +50,9 @@ try {
 | 两步验证 | `totp.enabled` 为 `true` 时，密码正确还不够，必须再填一次 6 位动态码（`lib/TwoFactorAuth.js` 用 `speakeasy` 校验，容错窗口 1）；只填密码会收到「TOTP 验证码错误」 |
 | 忘记密码 | 登录页「忘记密码」→ 获取验证码（8 位数字，打印在机器人日志里，5 分钟有效，同 IP 未过期时不能重复获取）→ 用验证码 + 新密码重置；累计尝试超过 5 次要重新获取。**启用了两步验证时还要一起填动态码**，缺码时服务端返回 `needTotp`，页面会展开动态码输入框 |
 | 登录态 | 登录成功返回一串随机的 32 字节 token，浏览器存在 `localStorage`，服务端以 Redis 键 `Mozu:panel:token:<token>` 保存，**有效期 7 天**（`lib/panelAuth.js` 的 `TOKEN_TTL`） |
-| 退出 | 侧边栏「退出登录」调 `/api/login?action=exit` 删掉该 token 键；无论 token 是否还有效都返回成功 |
+| 退出 | 到 **设置 → 安全 → 退出登录**，调 `/api/login?action=exit` 删掉该 token 键；无论 token 是否还有效都返回成功 |
 
-如果想连动态码一起省掉，就在 `设置` 页启用或关闭两步验证；验证器丢了可以用锅巴面板的「强制关闭TOTP」按钮。
+如果想连动态码一起省掉，就到 **设置 → 安全** 启用或关闭两步验证；验证器丢了可以用锅巴面板的「强制关闭TOTP」按钮。
 
 ## 页面清单
 
@@ -70,22 +70,25 @@ try {
 | `/xiuxian/sect` | `xiuxianSect` | `xiuxian/sect.vue` | 宗门管理：检索与编辑宗门数据 |
 | `/xiuxian/backup` | `xiuxianBackup` | `xiuxian/backup.vue` | 修仙备份：备份、还原、删除 |
 | `/index` | `index` | `index.vue` | 占位页（只有一句「插件主页」），实际会被弹回 `/xiuxian` |
-| `/settings` | `settings` | `settings.vue` | 插件设置：双因素认证（TOTP） |
+| `/settings` | — | `settings.vue` | 设置外壳，进入后自动跳到 `/settings/appearance` |
+| `/settings/appearance` | `settingsAppearance` | `settings/appearance.vue` | 外观：主题、强调色、背景、字体、圆角、质感、动效 |
+| `/settings/security` | `settingsSecurity` | `settings/security.vue` | 安全：修改密码、退出登录、双重验证（TOTP） |
 | `/about` | `about` | `about.vue` | 关于：版本、作者、链接、联系方式 |
 
-侧边栏只有三项：**魔族陌修仙**、**设置**、**关于**；进入「魔族陌修仙」后顶部再用一排按钮切换 首页 / 修仙配置 / 兑换码操作 / 玩家管理 / 宗门管理 / 修仙备份。
+侧边栏只有三项：**魔族陌修仙**、**设置**、**关于**；进入「魔族陌修仙」后顶部再用一排按钮切换 首页 / 修仙配置 / 兑换码操作 / 玩家管理 / 宗门管理 / 修仙备份，进入「设置」后则在 **外观 / 安全** 两个子页之间切换。
 
 ::: details 为什么访问 `#/index` 会跳走
-`src/App.vue` 里维护了一份允许的路由 name 列表（`xiuxian`、`xiuxianHome`、`xiuxianConfig`、`xiuxianCdk`、`xiuxianPlayer`、`xiuxianSect`、`xiuxianBackup`、`settings`、`about`），不在列表里的页面会被 `router.push('/xiuxian')` 弹回修仙首页——`index` 就是被弹回的那个。
+`src/App.vue` 里维护了一份允许的路由 name 列表（`xiuxian`、`xiuxianHome`、`xiuxianConfig`、`xiuxianCdk`、`xiuxianPlayer`、`xiuxianSect`、`xiuxianBackup`、`settingsAppearance`、`settingsSecurity`、`about`），不在列表里的页面会被 `router.push('/xiuxian')` 弹回修仙首页——`index` 就是被弹回的那个。
 :::
 
 ## 各功能页说明
 
 ### 首页（`/xiuxian`）
 
-- 「魔族陌修仙」卡片：修仙人数、宗门数量两个统计值。
-- 「修仙活跃分析」卡片：今日活跃人数、近 10 天平均人数，以及 10 天活跃趋势图；点击某一天会弹窗列出当天活跃玩家（含修仙 ID 与 openid，openid 可点击复制）。
-- 数据来自 `GET /api/xiuxian/getInfo` 与 `GET /api/xiuxian/get_active_players`。
+- 「魔族陌修仙」卡片：修仙人数、宗门数量、**昨日新增（新注册）** 三个统计值。
+- 「修仙活跃分析」卡片：右上角可切换 **近 7 天 / 近 10 天 / 近 14 天 / 近 30 天 / 近一年**；下方显示今日活跃人数与「近 N 天平均人数」（选近一年时是月均），再下面是趋势图。
+- 点趋势图的某一天（近一年则点某个月）会弹窗列出当天活跃玩家，含修仙 ID 与 openid，openid 可点击复制。
+- 数据来自 `GET /api/xiuxian/getInfo?range=N` 与 `GET /api/xiuxian/get_active_players?date=`（近一年用 `?month=`）。
 
 ### 修仙配置（`/xiuxian/config`）
 
@@ -116,11 +119,25 @@ try {
 - 「手动备份」可自定义文件名（留空则用时间戳生成）、还原（二次确认）、删除、批量删除。
 - 还原走的是全量恢复：备份里没有的 `Mozu:xiuxian:*` 键会被清除，操作前请确认。备份文件的位置与敏感性见 [部署与安全](/webui/security)。
 
-### 设置（`/settings`）
+### 设置·外观（`/settings/appearance`）
 
-- 「插件设置」卡片里只有一个设置项：双因素认证（TOTP）的状态与开关。
-- 启用分三步：用验证器 App（Google Authenticator、Microsoft Authenticator 等）扫二维码；扫不了就手动输入密钥；输入 App 生成的 6 位验证码完成启用。
-- 关闭需要输入当前验证码；密钥随后从 `login.yaml` 的 `totp.secret` 中清空。
+全是纯前端偏好，**保存在浏览器 `localStorage`（键 `mozu:panel:appearance:v1`）**，不影响机器人，换浏览器或清缓存就会回到默认。改完立即生效，页面底部有「恢复默认」。
+
+| 分组 | 可选项 |
+| --- | --- |
+| 主题 | 极光（默认）/ 薄荷 / 落日 / 海岸 / 樱花 |
+| 强调色 | 紫罗兰（默认）/ 海蓝 / 青碧 / 翡翠 / 琥珀 / 樱花 / 绯红 |
+| 背景 | 极光（流动光晕）/ 渐变 / 纯色 |
+| 界面字体 | 系统（默认）/ Loli |
+| 界面圆角 | 紧凑 / 默认 / 圆润 |
+| 玻璃质感 | 通透 / 柔雾 / 实色 |
+| 界面动效 | 完整 / 减弱 / 关闭 |
+
+### 设置·安全（`/settings/security`）
+
+- **账号安全 → 访问密码**：修改管理台密码，需要填当前密码；启用了两步验证时还要填动态码。新密码 6～128 位且不能与当前密码相同。改完会**签发新 token 并注销其他所有登录**，详见 [部署与安全](/webui/security)。
+- **账号安全 → 退出登录**：就是原来的「退出登录」，从侧边栏搬到了这里。
+- **双重验证 → Authenticator**：启用分三步——用验证器 App 扫二维码；扫不了就手动输入密钥；输入 App 生成的 6 位验证码完成启用。关闭需要输入当前验证码，密钥随后从 `login.yaml` 的 `totp.secret` 中清空。
 
 ### 关于（`/about`）
 
@@ -132,7 +149,7 @@ try {
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET/POST /api/login` | 不带 `action` 即登录；`?action=get_code` 取验证码、`get_code_ttl` 查剩余时间、`reset_password` 重置密码、`exit` 退出登录 |
+| `GET/POST /api/login` | 不带 `action` 即登录；`?action=get_code` 取验证码、`get_code_ttl` 查剩余时间、`reset_password` 重置密码、`change_password` 修改密码（需登录态）、`exit` 退出登录 |
 | `GET/POST /api/login/tfa` | `?action=status` / `create` / `enable` / `delete`，管理两步验证 |
 | `GET /api/xiuxian/getInfo` | 修仙人数、宗门数量、近 10 天活跃人数 |
 | `GET /api/xiuxian/get_active_players` | 指定日期（`?date=`）的活跃玩家列表 |
@@ -152,15 +169,15 @@ try {
 - **背景**：从原来的黄→紫实色渐变换成「极光」层——五团径向渐变 + 细网格 + 三个缓慢漂移的光斑。
 - **玻璃面板**：卡片、侧边栏、弹窗、下拉框都改成半透明白 + 背景模糊，分普通、厚、薄三档。
 - **指针高光**：鼠标移到卡片或弹窗上会有一团白光跟着走；触屏设备自动跳过。
-- **字体**：全局换成 `public/fonts/loli.ttf`（字体族 `Loli`）。
+- **字体**：默认用**系统字体**（`-apple-system` / `Segoe UI` / `PingFang SC` 等）；想用插件自带的 Loli 体，去「设置 → 外观」里选。
 - **组件统一重绘**：表格、输入框、按钮、标签、滚动条等都跟着换色。
 
 要改配色，动 `liquid-glass.css` 里 `:root` 下的 `--lg-*` 变量即可，例如 `--lg-brand`（主色）、`--lg-radius`（圆角）、`--lg-blur`（模糊半径）。
 
 它会跟着系统设置自动降级，不需要手动处理：开了「减少透明效果」就换成不透明面板，开了「减少动态效果」就关掉动画，浏览器不支持 `backdrop-filter` 时回落成纯色，窄屏会减小模糊并关掉指针高光。
 
-::: warning 字体有 10 MB
-`public/fonts/loli.ttf` 约 **10.8 MB**，由 Express 以默认缓存头（`maxAge: 0`）直接提供，也没有开 gzip（`package.json` 里没有 `compression` 依赖）。所以清空缓存后第一次打开管理台会明显卡一下。`font-display: swap` 只保证文字不长时间空白，并不能减少传输量。
+::: tip Loli 体是可选的，用了才会有 10 MB 流量
+`public/fonts/loli.ttf` 约 **10.8 MB**，只有在外观里选了 Loli 才会被浏览器加载。它由 Express 以默认缓存头（`maxAge: 0`）直接提供，也没开 gzip，所以**第一次**切成 Loli 时会明显卡一下，之后走缓存就正常了。默认的系统字体不产生这笔开销。
 :::
 
 ## 静态资源与源码

@@ -139,7 +139,7 @@ lsof -i:11451                    # Linux
 ```text
 Mozu-Plugin/
 ├── public/
-│   ├── fonts/loli.ttf     # 管理台字体（约 10.8 MB）
+│   ├── fonts/loli.ttf     # 可选字体 Loli（默认用系统字体）
 │   ├── Mo.png             # 侧边栏与登录页的 logo
 │   └── favicon.ico        # 标签页图标
 └── server/
@@ -152,7 +152,7 @@ Mozu-Plugin/
 - `http://<主机>:11451/Mo.png`
 - `http://<主机>:11451/favicon.ico`
 
-`express.static` 不会因为目录不存在而报错，只会静默 404，所以启动日志里**看不到任何提示**——表现就是页面用回系统字体、logo 变破图、标签页没图标。
+`express.static` 不会因为目录不存在而报错，只会静默 404，所以启动日志里**看不到任何提示**。表现是：logo 变破图、标签页没图标；如果你在「设置 → 外观」里把字体选成了 Loli，文字还会**掉回系统字体**（默认本来就是系统字体，所以那条只有选了 Loli 才看得出来）。
 
 常见诱因：只打包了 `server/`、Docker 里 `COPY` 漏了 `public/`、或者手工把 `public/` 挪进了 `server/`。
 :::

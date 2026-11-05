@@ -5,7 +5,7 @@ const SITE_REPO = 'https://github.com/MozuGit/Mozu-Plugin-md'
 
 export default defineConfig({
   lang: 'zh-CN',
-  title: '魔族陌插件 | Mozu-Plugin',
+  title: 'Mozu-Plugin',
   titleTemplate: ':title | Mozu-Plugin',
   description: '适用于 TRSS-Yunzai 的娱乐功能插件，内置魔族陌修仙、群管禁言、伪造聊天、发言统计与可视化配置面版',
 
@@ -168,7 +168,7 @@ function sidebar(): DefaultTheme.SidebarItem[] {
         { text: '伪造聊天', link: '/feature/make-message' },
         { text: '发言统计', link: '/feature/fayan' },
         { text: '定时点赞', link: '/feature/like' },
-        { text: '天选之人', link: '/feature/whois' },
+        { text: '天选之人', link: '/feature/chosenOne' },
         { text: '群管', link: '/feature/group-admin' },
         { text: 'QQBot 接口', link: '/feature/qqbot-api' }
       ]

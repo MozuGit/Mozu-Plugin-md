@@ -1,8 +1,9 @@
 # 项目结构
 
-这一页说明 Mozu-Plugin 仓库里每个目录、每个文件分别负责什么。看懂结构之后再动手改代码，会比直接翻文件快很多。
+这一页说明 Mozu-Plugin 仓库里每个目录 每个文件分别负责什么
+看懂结构之后再动手改代码 会比直接翻文件快很多
 
-如果你还没装插件，先看 [安装](/guide/install)。
+如果你还没装插件 先看 [安装](/guide/install)
 
 ## 目录总览
 
@@ -13,7 +14,7 @@ Mozu-Plugin/
 │   │   ├── fayan.js       # 魔族陌:发言统计
 │   │   ├── like.js        # 魔族陌:定时点赞（只有 task，没有 rule）
 │   │   ├── makeMessage.js # 魔族陌:伪造聊天
-│   │   └── whois.js       # 天选之人（随机禁言一个人）
+│   │   └── chosenOne.js   # 天选之人（随机禁言一个人，原 whois.js）
 │   ├── groupAdmin/
 │   │   └── groupAdmin.js  # 魔族陌:官机群管（禁言 / 解禁 / 解除全部禁言）
 │   ├── xiuxian/
@@ -25,12 +26,12 @@ Mozu-Plugin/
 │   └── update.js          # 魔族陌:更新插件
 ├── config/                # 五个配置组：config / example / groupAdmin / panel / xiuxian
 │   ├── config/default/    # 通用配置默认值（Redis / interface / openai）
-│   ├── example/default/   # 示例模块默认值（fayan / like / makeMessage / whois）
+│   ├── example/default/   # 示例模块默认值（fayan / like / makeMessage / chosenOne）
 │   ├── groupAdmin/default/# 群管配置（setting.yaml：enable / priority）
 │   ├── panel/default/     # 管理台配置（login.yaml：地址、端口、密码、TOTP、trustProxy）
 │   └── xiuxian/default/   # 修仙数据 8 个 yaml
 ├── guoba/
-│   ├── schemas/           # 锅巴面板表单 schema，一个功能一个文件
+│   ├── schemas/           # 锅巴面板表单 schema，按面板分组拆文件（example.js 内含 4 个功能小节）
 │   ├── configInfo.js      # 汇总 schemas / actions / 读写配置
 │   ├── index.js           # 导出 supportGuoba()
 │   └── pluginInfo.js      # 锅巴面板里的插件名片
@@ -60,8 +61,14 @@ Mozu-Plugin/
 │           ├── notify.js       # 宗门名称/简介审核通知（私聊主人）
 │           ├── textStyle.js    # Markdown 转普通文本（TextStyle: 0 时使用）
 │           └── xiuxianText.js  # 指令文案与回复拼装
-├── public/                # 不参与打包的静态资源（字体 / Mo.png / favicon.ico）
-│   └── fonts/loli.ttf     # 管理台可选字体 Loli（默认用系统字体）
+├── web/                   # 管理台前端（vite 的 root）
+│   ├── index.html         # 管理台 HTML 模板
+│   ├── public/            # 不参与打包的静态资源（字体 / Mo.png / favicon.ico）
+│   │   └── fonts/loli.ttf # 管理台可选字体 Loli（默认用系统字体）
+│   └── src/               # Vue3 管理台源码（App.vue / main.js / router / views）
+│       ├── composables/   # 组合式函数（useGlassPointer 指针高光、useAppearance 外观偏好）
+│       ├── styles/        # 全局样式（liquid-glass 玻璃拟态、appearance 外观、settings 设置页）
+│       └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
 ├── scripts/backup.js      # 离线 Redis 备份 / 还原脚本
 ├── server/
 │   ├── index.js           # Express 入口（监听 0.0.0.0，端口取自 login.yaml）
@@ -69,46 +76,44 @@ Mozu-Plugin/
 │   ├── controllers/       # 路由对应的业务实现
 │   ├── utils/xiuxianActive.js # 活跃分析：多区间趋势、昨日新增
 │   └── static/            # 【构建产物目录】Vue3 管理台打包输出
-├── src/                   # Vue3 管理台源码（App.vue / main.js / router / views）
-│   ├── composables/       # 组合式函数（useGlassPointer 指针高光、useAppearance 外观偏好）
-│   ├── styles/            # 全局样式（liquid-glass 玻璃拟态、appearance 外观、settings 设置页）
-│   └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
 ├── tools/
 │   └── translateChinaNum.js # 中文数字转阿拉伯数字（群管解析禁言时长）
 ├── guoba.support.js       # 锅巴面板对接入口
-├── index.html             # 管理台 HTML 模板
 ├── index.js               # 插件入口
 ├── package.json           # 依赖、版本号、#Config/#Redis 别名
-└── vite.config.js         # 管理台构建配置（outDir: server/static）
+└── vite.config.js         # 管理台构建配置（root: web，outDir: ../server/static）
 ```
 
 ## 根目录文件
 
 | 文件 | 作用 |
 | --- | --- |
-| `index.js` | 插件入口。先启动内置服务器，再递归扫描 `apps/**/*.js` 注册全部指令模块 |
-| `guoba.support.js` | 只做一件事：`export { supportGuoba } from "./guoba/index.js"`，供锅巴面板调用 |
-| `index.html` | 管理台的 HTML 模板，标题为「魔族陌 - MozuAdmin」 |
-| `vite.config.js` | 管理台构建配置，产物固定输出到 `server/static` |
-| `package.json` | 依赖清单、`version` 版本号、`imports` 别名 |
-| `public/` | 不参与打包的静态资源：`Mo.png`、`favicon.ico`、`fonts/loli.ttf`。由 `server/index.js` 另挂一个 `express.static` 对外提供，**必须与 `server/` 并列存在**（`vite.config.js` 里 `copyPublicDir: false`，构建不会复制它） |
-| `.prettierrc` / `.prettierignore` | 代码格式化配置：无分号、单引号、`printWidth: 120`，提交前可跑 `npx prettier --write .` |
-| `LICENSE` / `README.md` | GPL-3.0-only 许可、项目说明 |
+| `index.js` | 插件入口 先启动内置服务器 再递归扫描 `apps/**/*.js` 注册全部指令模块 |
+| `guoba.support.js` | 只做一件事：`export { supportGuoba } from "./guoba/index.js"` 供锅巴面板调用 |
+| `web/index.html` | 管理台的 HTML 模板（Vite 的入口） 标题为「魔族陌 - MozuAdmin」 |
+| `vite.config.js` | 管理台构建配置：`root: 'web'` `outDir: '../server/static'` `emptyOutDir: true` |
+| `package.json` | 依赖清单 `version` 版本号 `imports` 别名 |
+| `web/public/` | 不参与打包的静态资源：`Mo.png` `favicon.ico` `fonts/loli.ttf` 由 `server/index.js` 另挂一个 `express.static` 对外提供（`vite.config.js` 里 `copyPublicDir: false` 构建不会复制它） |
+| `.prettierrc` / `.prettierignore` | 代码格式化配置：无分号 单引号 `printWidth: 120` `arrowParens: "always"` `trailingComma: "none"` 提交前可跑 `npx prettier --write .` |
+| `LICENSE` / `README.md` | GPL-3.0-only 许可 项目说明 |
 
 ### 入口 index.js 做了什么
 
 读源码可以分成四步：
 
-1. `await import('./server/index.js')`：启动内置 Express 服务器。这一步包在 `try/catch` 里，失败只会打印「服务器启动失败」，插件其它功能不受影响。
-2. 递归读取 `apps` 目录，过滤出所有 `.js` 文件。
-3. 用 `Promise.allSettled` 并行 `import` 每个文件；某个文件报错时打印「载入插件错误：<文件路径>」并附上原始错误，然后继续加载其它文件。
-4. 按文件名匹配导出（`key.toLowerCase() === appName.toLowerCase()`，匹配不到就取第一个导出），最后打印带版本号的载入横幅并 `export { apps }`。
+1. `await import('./server/index.js')`：启动内置 Express 服务器
+ 这一步包在 `try/catch` 里 失败只会打印「服务器启动失败」 插件其它功能不受影响
+2. 递归读取 `apps` 目录 过滤出所有 `.js` 文件
+3. 用 `Promise.allSettled` 并行 `import` 每个文件
+ 某个文件报错时打印「载入插件错误：<文件路径>」并附上原始错误 然后继续加载其它文件
+4. 按文件名匹配导出（`key.toLowerCase() === appName.toLowerCase()` 匹配不到就取第一个导出） 最后打印带版本号的载入横幅并 `export { apps }`
 
-版本号来自 `model/Config/Version.js` 的 `Version.Plugin_Version`，它直接读取 `package.json` 的 `version` 字段；`Version.Plugin_Name` 则取插件目录名，所以把仓库克隆成别的目录名，更新指令里的插件名也会跟着变。
+版本号来自 `model/Config/Version.js` 的 `Version.Plugin_Version` 它直接读取 `package.json` 的 `version` 字段
+`Version.Plugin_Name` 则取插件目录名 所以把仓库克隆成别的目录名 更新指令里的插件名也会跟着变
 
 ### #Config 与 #Redis 别名
 
-`package.json` 里声明了两个 subpath imports，源码里到处都在用：
+`package.json` 里声明了两个 subpath imports 源码里到处都在用：
 
 ```json
 "imports": {
@@ -122,52 +127,53 @@ Mozu-Plugin/
 | `#Config` | `./model/Config/Config.js` | 读写 `config/` 下的 yaml 配置 |
 | `#Redis` | `./lib/Redis.js` | 共用一个 ioredis 连接 |
 
-因此新增模块时，推荐统一写 `import Config from "#Config"`，而不是写一长串相对路径。
+因此新增模块时 推荐统一写 `import Config from "#Config"` 而不是写一长串相对路径
 
 ## apps/ —— 指令层
 
-每个文件导出若干继承 `plugin` 的类，`super()` 里声明名字、事件、优先级和 `rule` 正则，命中后调用对应的 `fnc`。当前目录：
+每个文件导出若干继承 `plugin` 的类 `super()` 里声明名字 事件 优先级和 `rule` 正则 命中后调用对应的 `fnc`
+当前目录：
 
 | 路径 | 类 / 功能 |
 | --- | --- |
-| `apps/xiuxian/xiuxian.js` | 修仙总入口，只做适配器与黑白名单校验，正文案交给 `model/xiuxian/tools/xiuxianText.js` |
+| `apps/xiuxian/xiuxian.js` | 修仙总入口 只做适配器与黑白名单校验 正文案交给 `model/xiuxian/tools/xiuxianText.js` |
 | `apps/xiuxian/help.js` | `#修仙帮助` |
 | `apps/xiuxian/backup.js` | 修仙备份 / 还原 + 一个 cron 定时备份 task |
 | `apps/xiuxian/title.js` | 排行榜称号定时发放与过期清理 |
-| `apps/interface.js` | QQBot 接口补充（群信息缓存、禁言、入群申请等） |
+| `apps/interface.js` | QQBot 接口补充（群信息缓存 禁言 入群申请等） |
 | `apps/update.js` | 更新插件与查看更新日志 |
 | `apps/example/fayan.js` | 发言统计 |
-| `apps/example/like.js` | 定时点赞：只有 `task`（按 cron 给目标 QQ 点赞），没有 `rule` |
+| `apps/example/like.js` | 定时点赞：只有 `task`（按 cron 给目标 QQ 点赞） 没有 `rule` |
 | `apps/example/makeMessage.js` | 伪造聊天 |
-| `apps/example/whois.js` | 天选之人：随机抽一个群成员禁言几秒（插件名就叫「天选之人」） |
+| `apps/example/chosenOne.js` | 天选之人：随机抽一个群成员禁言几秒（插件名就叫「天选之人」 原文件名为 `whois.js`） |
 | `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#解除全部禁言` / `#踢`（`#踢黑`） |
 
 ::: tip 怎么加新模块
-完整流程见 [新增功能模块](/develop/module)。
+完整流程见 [新增功能模块](/develop/module)
 :::
 
 ## lib/ —— 基础能力
 
 | 文件 | 说明 |
 | --- | --- |
-| `protocol.js` | 导出 `mqqapi`（生成 `mqqapi://aio/inlinecmd` 点击指令文本）、`laTex`（彩色文本）、`qagent`（@ 某人）。`forceSharp` 开启时会给按钮与帮助文本里的指令加 `/` 前缀（云崽会把 `/` 自动转换成 `#`） |
-| `Redis.js` | 用 `config/config/*/Redis.yaml` 里的 host / port / database 等参数创建 ioredis 实例并默认导出，并挂了一个 `error` 事件监听，把连接错误打成 `[Mozu-Plugin][Redis] <原因>` |
-| `panelAuth.js` | 管理台登录令牌的唯一出处：`TOKEN_TTL`（7 天）、`MAX_PASSWORD_ATTEMPTS`（10）、`MAX_CODE_ATTEMPTS`（5）、`tokenKey()`（Redis 键 `Mozu:panel:token:<token>`）、`getBearerToken()`、`isTokenValid()`、`revokeToken()` |
-| `TwoFactorAuth.js` | 基于 speakeasy 的 TOTP：`generateSecret()` 生成密钥与 otpauth 链接，`verifyToken()` 校验验证码 |
+| `protocol.js` | 导出 `mqqapi`（生成 `mqqapi://aio/inlinecmd` 点击指令文本） `laTex`（彩色文本） `qagent`（@ 某人） `forceSharp` 开启时会给按钮与帮助文本里的指令加 `/` 前缀（云崽会把 `/` 自动转换成 `#`） |
+| `Redis.js` | 用 `config/config/*/Redis.yaml` 里的 host / port / database 等参数创建 ioredis 实例并默认导出 并挂了一个 `error` 事件监听 把连接错误打成 `[Mozu-Plugin][Redis] <原因>` |
+| `panelAuth.js` | 管理台登录令牌的唯一出处：`TOKEN_TTL`（7 天） `MAX_PASSWORD_ATTEMPTS`（10） `MAX_CODE_ATTEMPTS`（5） `tokenKey()`（Redis 键 `Mozu:panel:token:<token>`） `getBearerToken()` `isTokenValid()` `revokeToken()` |
+| `TwoFactorAuth.js` | 基于 speakeasy 的 TOTP：`generateSecret()` 生成密钥与 otpauth 链接 `verifyToken()` 校验验证码 |
 
 ## model/ —— 业务逻辑
 
 | 路径 | 说明 |
 | --- | --- |
-| `Config/Config.js` | 配置中心。启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录，并用 chokidar 监听改动。`dirCfgNames` 目前是 `config`、`xiuxian`、`groupAdmin`、`example`、`panel` 五个目录，可用 `Config.example.fayan`、`Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml |
-| `Config/YamlReader.js` | 基于 `yaml` 包的读写封装，提供 `get / set / delete / addIn / jsonData` |
-| `Config/Version.js` | 导出 `Plugin_Path`、`Plugin_Name`、`Plugin_Version`、`Plugin_pkg` |
-| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST /v2/groups/{id}/…` 这组请求（群信息、机器人状态、入群申请、禁言列表、禁言、`batch_remove_members` 踢人）封装成方法。`apps/groupAdmin/` 与 `apps/example/whois.js` 直接 `new` 它，**不受 `config.interface.enable` 影响** |
-| `groupAdmin/common.js` | `checkPermission(e, permission, role, isReply)`：同时校验操作者（主人 / 群主 / 群管）与机器人（是否群管理）权限，失败时直接回复原因 |
-| `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表、`muteMembers(members)` 批量禁言（`time` 为 0 即解禁）、`kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组，也可传 `{ member_openid }` 对象数组，内部会先取出 openid） |
+| `Config/Config.js` | 配置中心 启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录 并用 chokidar 监听改动 `dirCfgNames` 目前是 `config` `xiuxian` `groupAdmin` `example` `panel` 五个目录 可用 `Config.example.fayan` `Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml |
+| `Config/YamlReader.js` | 基于 `yaml` 包的读写封装 提供 `get / set / delete / addIn / jsonData` |
+| `Config/Version.js` | 导出 `Plugin_Path` `Plugin_Name` `Plugin_Version` `Plugin_pkg` |
+| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST /v2/groups/{id}/…` 这组请求（群信息 机器人状态 入群申请 禁言列表 禁言 `batch_remove_members` 踢人）封装成方法 `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** |
+| `groupAdmin/common.js` | `checkPermission(e, permission, role, isReply)`：同时校验操作者（主人 / 群主 / 群管）与机器人（是否群管理）权限 失败时直接回复原因 |
+| `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表 `muteMembers(members)` 批量禁言（`time` 为 0 即解禁） `kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组 也可传 `{ member_openid }` 对象数组 内部会先取出 openid） |
 | `ai/openai.js` | `aiAuditText()`：把用户文本丢给 OpenAI 兼容接口判断是否违规 |
-| `xiuxian/xiuxian.js` | 修仙核心：境界突破、修炼开采、闭关、切磋、妖兽、秘境、储物袋、宗门、排行榜等 |
-| `xiuxian/tools/xiuxianText.js` | 指令文案层，按 `commandHandlers` 与 `prefixHandlers` 分发并拼装 Markdown |
+| `xiuxian/xiuxian.js` | 修仙核心：境界突破 修炼开采 闭关 切磋 妖兽 秘境 储物袋 宗门 排行榜等 |
+| `xiuxian/tools/xiuxianText.js` | 指令文案层 按 `commandHandlers` 与 `prefixHandlers` 分发并拼装 Markdown |
 | `xiuxian/button.js` | 拼装各种按钮组 |
 | `xiuxian/help.js` / `RegExp.js` | 指令清单与指令正则 |
 
@@ -175,22 +181,24 @@ Mozu-Plugin/
 
 | 文件 | 说明 |
 | --- | --- |
-| `translateChinaNum.js` | 把中文数字（`十`、`三十`、`一百二十`、`两`…）转成阿拉伯数字，支持 `零一二两三四五六七八九` 与 `十百千万亿`。群管用它解析「禁言多久」。源码取自 [yenai-plugin](https://gitee.com/yeyang52/yenai-plugin)（GPL-3.0，未做修改） |
+| `translateChinaNum.js` | 把中文数字（`十` `三十` `一百二十` `两`…）转成阿拉伯数字 支持 `零一二两三四五六七八九` 与 `十百千万亿` 群管用它解析「禁言多久」 源码取自 [yenai-plugin](https://gitee.com/yeyang52/yenai-plugin)（GPL-3.0 未做修改） |
 
 ## config/ —— 配置与数据
 
-五个子目录结构完全一致：`default/` 是随仓库发布的默认值，`config/` 是运行时自动生成、被 `.gitignore` 忽略的用户配置。读取路径就是 `<组名>.<文件名>`，例如 `Config.example.fayan`。
+五个子目录结构完全一致：`default/` 是随仓库发布的默认值 `config/` 是运行时自动生成 被 `.gitignore` 忽略的用户配置
+读取路径就是 `<组名>.<文件名>` 例如 `Config.example.fayan`
 
 | 目录 | 内容 |
 | --- | --- |
-| `config/config/default/` | `Redis.yaml`、`interface.yaml`、`openai.yaml` |
-| `config/example/default/` | `fayan.yaml`、`like.yaml`、`makeMessage.yaml`、`whois.yaml` |
-| `config/groupAdmin/default/` | `setting.yaml`：群管 `enable`、`priority`（**这一组没有锅巴面板**） |
-| `config/panel/default/` | `login.yaml`：管理台 `host`、`port`、`password`、`totp`、`trustProxy` |
-| `config/xiuxian/default/` | 修仙 8 个数据文件，详见 [修仙数据扩展](/develop/xiuxian-data) |
+| `config/config/default/` | `Redis.yaml` `interface.yaml` `openai.yaml` |
+| `config/example/default/` | `fayan.yaml` `like.yaml` `makeMessage.yaml` `chosenOne.yaml`（原 `whois.yaml`） |
+| `config/groupAdmin/default/` | `setting.yaml`：群管 `enable` `priority`（面板分组「官机群管」） |
+| `config/panel/default/` | `login.yaml`：管理台 `host` `port` `password` `totp` `trustProxy` |
+| `config/xiuxian/default/` | 修仙 8 个数据文件 详见 [修仙数据扩展](/develop/xiuxian-data) |
 
 ::: warning 不要直接改 default
-`default/` 里改了不会立刻覆盖已有的用户配置，两边容易不一致。要改默认值就同时改 `default/` 和 `config/`，或者删掉 `config/` 下的对应文件让它重新复制。
+`default/` 里改了不会立刻覆盖已有的用户配置 两边容易不一致
+要改默认值就同时改 `default/` 和 `config/` 或者删掉 `config/` 下的对应文件让它重新复制
 :::
 
 ## guoba/ —— 锅巴面板
@@ -198,41 +206,46 @@ Mozu-Plugin/
 | 文件 | 说明 |
 | --- | --- |
 | `guoba/index.js` | `supportGuoba()` 返回 `{ pluginInfo, configInfo }` |
-| `guoba/pluginInfo.js` | 面板名片：插件名、标题「魔族陌插件（Mozu-Plugin）」、作者、仓库地址、图标 |
-| `guoba/configInfo.js` | 汇总 `schemas`、`actions`、`getConfigData`、`setConfigData` |
-| `guoba/schemas/*.js` | 每个功能一个 schema 文件，字段名形如 `example.fayan.enable`、`example.like.cron`、`xiuxian.setting.enable` |
+| `guoba/pluginInfo.js` | 面板名片：插件名 标题「魔族陌插件（Mozu-Plugin）」 作者 仓库地址 图标 |
+| `guoba/configInfo.js` | 汇总 `schemas` `actions` `getConfigData` `setConfigData` |
+| `guoba/schemas/*.js` | 按面板分组拆的 schema 文件（`Redis.js` `panel.js` `xiuxian.js` `groupAdmin.js` `example.js` `openai.js` `interface.js`） 字段名形如 `example.fayan.enable` `example.chosenOne.enable` `xiuxian.setting.enable` |
 
-配置面板的用法见 [锅巴面板配置](/config/guoba)。
+配置面板的用法见 [锅巴面板配置](/config/guoba)
 
 ## scripts/ —— 离线脚本
 
-`scripts/backup.js` 是通用的 Redis 备份 / 还原工具，**只认 `Mozu:` 前缀的键**：`backupKeys(pattern, file)` 用 `scanStream` 遍历匹配的键，按 string / hash / list / set / zset 分别取值，写出一个 JSON 数组文件（pattern 不以 `Mozu:` 开头会告警并返回 `null`，扫描到的非 `Mozu:` 键也会被过滤掉）；`restoreKeys(file, options)` 反向写回，`pattern` 默认是 `Mozu:*`，非法 pattern 与备份文件里带非 `Mozu:` 前缀的 key 都会被拒绝，开启 `purge` 时清理的是「匹配 pattern、带 `Mozu:` 前缀、又不在备份里」的键——**云崽自身的 Redis 键不会被删**。修仙备份模块就是调它来处理 `Mozu:xiuxian:*` 的，还原时显式传 `{ purge: true, pattern: 'Mozu:xiuxian:*' }`。
+`scripts/backup.js` 是通用的 Redis 备份 / 还原工具 **只认 `Mozu:` 前缀的键**：`backupKeys(pattern, file)` 用 `scanStream` 遍历匹配的键 按 string / hash / list / set / zset 分别取值 写出一个 JSON 数组文件（pattern 不以 `Mozu:` 开头会告警并返回 `null` 扫描到的非 `Mozu:` 键也会被过滤掉）
+`restoreKeys(file, options)` 反向写回 `pattern` 默认是 `Mozu:*` 非法 pattern 与备份文件里带非 `Mozu:` 前缀的 key 都会被拒绝 开启 `purge` 时清理的是「匹配 pattern 带 `Mozu:` 前缀 又不在备份里」的键——**云崽自身的 Redis 键不会被删**
+修仙备份模块就是调它来处理 `Mozu:xiuxian:*` 的 还原时显式传 `{ purge: true, pattern: 'Mozu:xiuxian:*' }`
 
 ## server/ —— Express 后端
 
 | 路径 | 说明 |
 | --- | --- |
-| `server/index.js` | 创建 Express 实例，挂载 `/api` 路由与**两个**静态目录（`server/static` 与插件根目录的 `public/`），读取 `login.yaml` 的 `port`（默认 `11451`）后监听 `0.0.0.0`。端口被占用、权限不足等错误会打印排查提示 |
-| `server/router/` | `index.js` 汇总，另有 `auth.js`、`about.js`、`xiuxian.js` |
-| `server/controllers/` | `authController`、`aboutController`、`xiuxianController`，真正的业务实现 |
-| `server/static/` | **构建产物目录**，由 `pnpm build` 生成，不用手改 |
+| `server/index.js` | 创建 Express 实例 挂载 `/api` 路由与**两个**静态目录（`server/static` 与 `web/public`） 读取 `login.yaml` 的 `port`（默认 `11451`）后监听 `0.0.0.0` 端口被占用 权限不足等错误会打印排查提示 |
+| `server/router/` | `index.js` 汇总 另有 `auth.js` `about.js` `xiuxian.js` |
+| `server/controllers/` | `authController` `aboutController` `xiuxianController` 真正的业务实现 |
+| `server/static/` | **构建产物目录** 由 `pnpm build` 生成 不用手改 |
 
-管理台相关说明见 [内置管理台](/webui/) 与 [部署与安全](/webui/security)。
+管理台相关说明见 [内置管理台](/webui/) 与 [部署与安全](/webui/security)
 
-## src/ —— Vue3 管理台源码
+## web/src/ —— Vue3 管理台源码
 
-`main.js` 挂载应用，`App.vue` 是外壳，`router/index.js` 用 hash 路由组织页面，并有一个 `beforeEach` 守卫：没有 `localStorage.token` 就跳登录页。页面都在 `views/`：
+前端整体位于 `web/`：`web/index.html` 是 Vite 入口 `web/public/` 放不参与打包的静态资源 源码在 `web/src/`
+`main.js` 挂载应用 `App.vue` 是外壳 `router/index.js` 用 hash 路由组织页面 并有一个 `beforeEach` 守卫：没有 `localStorage.token` 就跳登录页
+页面都在 `web/src/views/`：
 
 | 页面 | 路径 |
 | --- | --- |
-| 登录 | `views/login.vue` |
-| 首页 | `views/index.vue` |
-| 修仙 | `views/xiuxian.vue`，子页 `home` / `backup` / `config` / `cdk` / `player` / `sect` |
-| 设置 | `views/settings.vue`（外壳，默认跳到 `appearance`），子页 `settings/appearance.vue`（外观）、`settings/security.vue`（安全） |
-| 关于 | `views/about.vue` |
+| 登录 | `web/src/views/login.vue` |
+| 首页 | `web/src/views/index.vue` |
+| 修仙 | `web/src/views/xiuxian.vue` 子页 `home` / `backup` / `config` / `cdk` / `player` / `sect` |
+| 设置 | `web/src/views/settings.vue`（外壳 默认跳到 `appearance`） 子页 `settings/appearance.vue`（外观） `settings/security.vue`（安全） |
+| 关于 | `web/src/views/about.vue` |
 
-外观偏好由 `composables/useAppearance.js` 统一管理，存在 `localStorage` 的 `mozu:panel:appearance:v1`，通过 CSS 变量作用到 `styles/appearance.css`；这两处都不经过后端。
+外观偏好由 `web/src/composables/useAppearance.js` 统一管理 存在 `localStorage` 的 `mozu:panel:appearance:v1` 通过 CSS 变量作用到 `web/src/styles/appearance.css`
+这两处都不经过后端
 
-路由守卫除了「无 token 跳登录页」，还会把**已登录却访问 `/login`** 的用户直接送到 `/xiuxian`——早期版本这里回跳来源路径，从根路径进来时会来回弹，形成重定向循环。
+路由守卫除了「无 token 跳登录页」 还会把**已登录却访问 `/login`** 的用户直接送到 `/xiuxian`——早期版本这里回跳来源路径 从根路径进来时会来回弹 形成重定向循环
 
-改完前端需要重新执行 `pnpm build`，产物会覆盖 `server/static`，刷新页面即可看到效果。
+改完前端需要重新执行 `pnpm build` 产物会覆盖 `server/static` 刷新页面即可看到效果

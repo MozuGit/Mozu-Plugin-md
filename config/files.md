@@ -1,10 +1,13 @@
 # 配置文件说明
 
-Mozu-Plugin 的所有配置都是 YAML 文件，按用途分成插件通用配置、示例功能、修仙数据、群管、管理台登录五组；`config/` 下对应五组目录。这页说明每组每个文件管什么、关键字段有哪些，以及手改 YAML 时要注意什么。
+Mozu-Plugin 的所有配置都是 YAML 文件 按用途分成插件通用配置 示例功能 修仙数据 群管 管理台登录五组
+`config/` 下对应五组目录
+这页说明每组每个文件管什么 关键字段有哪些 以及手改 YAML 时要注意什么
 
 ## 五组目录结构
 
-`config/` 下按用途分成五组目录：`config/config/`（通用配置）、`config/example/`（示例功能配置）、`config/xiuxian/`（修仙数据）、`config/groupAdmin/`（群管）、`config/panel/`（管理台登录）。每组目录里都是 `default/`（模板）+ `config/`（实际生效）两个子目录。
+`config/` 下按用途分成五组目录：`config/config/`（通用配置） `config/example/`（示例功能配置） `config/xiuxian/`（修仙数据） `config/groupAdmin/`（群管） `config/panel/`（管理台登录）
+每组目录里都是 `default/`（模板）+ `config/`（实际生效）两个子目录
 
 ```text [目录结构]
 Mozu-Plugin/
@@ -20,7 +23,7 @@ Mozu-Plugin/
     │   │   ├── fayan.yaml
     │   │   ├── like.yaml
     │   │   ├── makeMessage.yaml
-    │   │   └── whois.yaml
+    │   │   └── chosenOne.yaml
     │   └── config/
     ├── xiuxian/              # 三、修仙数据
     │   ├── default/
@@ -35,21 +38,18 @@ Mozu-Plugin/
         └── config/login.yaml
 ```
 
-::: tip 后两组是后来加的
-`config/groupAdmin/`（群管）与 `config/example/default/whois.yaml`（天选之人）都是 1.3.0 发布之后随新模块一起加进来的。读取顺序由 `model/Config/Config.js` 的 `dirCfgNames` 决定，现在是 `['config', 'xiuxian', 'groupAdmin', 'example', 'panel']`；升级后这些目录会在首次加载时自动从 `default/` 复制出 `config/`。
-:::
-
-::: warning 1.3.0 起 `fayan.yaml` / `makeMessage.yaml` 换了目录
-这两个文件原先放在 `config/config/default/`，1.3.0 起迁移到 **`config/example/`**，并新增了 `like.yaml`（定时点赞，模板在 `config/example/default/like.yaml`）；`config/config/` 现在只剩 `Redis.yaml`、`interface.yaml`、`openai.yaml`。对应代码里读的是 `Config.example.fayan` / `Config.example.makeMessage` / `Config.example.like`。升级后从旧版本带过来的 `config/config/config/fayan.yaml`、`config/config/config/makeMessage.yaml` 不再被读取——插件会在 `config/example/` 下重新生成一份默认配置，需要把旧文件里的自定义值手动搬过去，再删掉旧文件。
-:::
-
 ::: tip `default` 与 `config` 的关系
-仓库里只带 `default` 目录（`/config/*/config` 已在 `.gitignore` 中忽略）。插件加载时如果缺少 `config/<层>/config/*.yaml`，会自动从 `default/` 复制一份；读取时以 `default` 为基底、用 `config` 覆盖同名键。所以：**改配置改 `config` 目录，不要改 `default`**；删掉某个键会回落成默认值，删掉整个文件则下次加载会重新复制一份默认文件。
+仓库里只带 `default` 目录（`/config/*/config` 已在 `.gitignore` 中忽略）
+插件加载时如果缺少 `config/<层>/config/*.yaml` 会自动从 `default/` 复制一份
+读取时以 `default` 为基底 用 `config` 覆盖同名键
+所以：**改配置改 `config` 目录 不要改 `default`**
+删掉某个键会回落成默认值 删掉整个文件则下次加载会重新复制一份默认文件
 
-另外，`config` 里某个键被写成**空值**（`null` / 留空）时，也会被 `default` 里的值顶替，不会真的读成空。想「清空」某个列表请显式写 `[]`。
+另外 `config` 里某个键被写成**空值**（`null` / 留空）时 也会被 `default` 里的值顶替 不会真的读成空
+想「清空」某个列表请显式写 `[]`
 :::
 
-## 一、通用配置 `config/config/`
+## 一 通用配置 `config/config/`
 
 ### Redis.yaml
 
@@ -60,18 +60,18 @@ Mozu-Plugin/
 | `database` | `0` | 数据库编号（0–15） |
 | `connectTimeout` | `10000` | 连接超时时间（毫秒） |
 | `keepAlive` | `3000` | 心跳间隔（毫秒） |
-| `noDelay` | `true` | 禁用 Nagle 算法，降低延迟 |
+| `noDelay` | `true` | 禁用 Nagle 算法 降低延迟 |
 | `global` | `false` | 是否把 Redis 客户端挂到云崽的 `global.Redis` 上（`apps/interface.js` 读取此键） |
 
 ::: warning 改这一层要重启
-Redis 连接在插件加载时就建立，`Redis.yaml` 的任何改动都需要重启机器人才生效。
+Redis 连接在插件加载时就建立 `Redis.yaml` 的任何改动都需要重启机器人才生效
 :::
 
 ### interface.yaml
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enable` | `false` | 接口全局开关（测试中），开启后给 QQBot 适配器补充 API 接口 |
+| `enable` | `false` | 接口全局开关（测试中） 开启后给 QQBot 适配器补充 API 接口 |
 
 ### openai.yaml
 
@@ -79,13 +79,13 @@ Redis 连接在插件加载时就建立，`Redis.yaml` 的任何改动都需要�
 | --- | --- | --- |
 | `baseURL` | `"https://api.deepseek.com"` | OpenAI 协议接口地址 |
 | `model` | `"deepseek-v4-flash"` | 用于审核的模型名 |
-| `apiKey` | `"sk-***"` | 占位值，必须换成自己的密钥 |
+| `apiKey` | `"sk-***"` | 占位值 必须换成自己的密钥 |
 
-这一层里的 `openai.yaml` 用于修仙宗门名称/简介的 AI 审核，详见 [AI 自动审核](/config/openai)。
+这一层里的 `openai.yaml` 用于修仙宗门名称/简介的 AI 审核 详见 [AI 自动审核](/config/openai)
 
-## 二、示例功能配置 `config/example/`
+## 二 示例功能配置 `config/example/`
 
-这一组管的是伪造聊天、发言统计、定时点赞与天选之人四个功能，它们的配置文件名与代码里的读取路径都是 `Config.example.*`。
+这一组管的是伪造聊天 发言统计 定时点赞与天选之人四个功能 它们的配置文件名与代码里的读取路径都是 `Config.example.*`
 
 ### fayan.yaml
 
@@ -101,12 +101,13 @@ Redis 连接在插件加载时就建立，`Redis.yaml` 的任何改动都需要�
 | --- | --- | --- |
 | `enable` | `true` | 伪造聊天开关 |
 | `onlyMaster` | `false` | 是否仅主人使用 |
-| `whiteQQList` | `[]` | 伪造白名单 QQ，防止这些 QQ 被伪造（主人无效） |
+| `whiteQQList` | `[]` | 伪造白名单 QQ 防止这些 QQ 被伪造（主人无效） |
 | `repeatCount` | `10` | 伪造复读时随机成员人数（未填参数时的默认次数） |
 
 ### like.yaml（定时点赞）
 
-定时给指定 QQ 点赞，靠 `cron` 触发；`enable` 关闭或 `targets` 为空时整个任务直接跳过。
+定时给指定 QQ 点赞 靠 `cron` 触发
+`enable` 关闭或 `targets` 为空时整个任务直接跳过
 
 ```yaml [config/example/default/like.yaml]
 # 定时点赞开关
@@ -138,14 +139,16 @@ interval: 200
 | `interval` | `200` | 批次间隔（ms） |
 
 ::: tip 关于 `cron`
-默认 `0 0 8 * * ?` 表示每天早上 8 点执行一次。填写时注意月和星期是互斥的：`*` 表示任意，`?` 表示不指定。`enable` 为 `false` 或 `targets` 为空数组时，任务会在运行时直接跳过、不做任何点赞。
+默认 `0 0 8 * * ?` 表示每天早上 8 点执行一次
+填写时注意月和星期是互斥的：`*` 表示任意 `?` 表示不指定
+`enable` 为 `false` 或 `targets` 为空数组时 任务会在运行时直接跳过 不做任何点赞
 :::
 
-功能用法见 [定时点赞](/feature/like)。
+功能用法见 [定时点赞](/feature/like)
 
-### whois.yaml（天选之人）
+### chosenOne.yaml（天选之人）
 
-```yaml [config/example/default/whois.yaml]
+```yaml [config/example/default/chosenOne.yaml]
 # 天选之人开关
 enable: true
 
@@ -155,12 +158,13 @@ self_add_rate: true
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enable` | `true` | 天选之人开关，关闭后 `天选之人` 指令静默返回 |
+| `enable` | `true` | 天选之人开关 关闭后 `天选之人` 指令静默返回 |
 | `self_add_rate` | `true` | 打开后发指令的人有约三成概率自己成为「幸运儿」（主人不受影响） |
 
-功能用法见 [天选之人](/feature/whois)。注意这个功能**需要机器人是群管理**，且只在 QQBot 适配器下生效。
+功能用法见 [天选之人](/feature/chosenOne)
+注意这个功能**需要机器人是群管理** 且只在 QQBot 适配器下生效
 
-## 三、修仙数据 `config/xiuxian/`
+## 三 修仙数据 `config/xiuxian/`
 
 ### xiuxian.yaml（玩法数值）
 
@@ -170,10 +174,10 @@ self_add_rate: true
 | `kaicai` | `300` | 开采冷却（秒） |
 | `maxcult` / `mincult` | `3000` / `1000` | 修炼单次随机修为的上限 / 下限 |
 | `maxls` / `minls` | `3000` / `1000` | 开采单次随机灵石的上限 / 下限 |
-| `retreat.cult` / `retreat.max` | `5000` / `24` | 每小时闭关修为 / 闭关上限（小时，`0` 为无上限） |
+| `retreat.cult` / `retreat.max` | `5000` / `24` | 每小时闭关修为 / 闭关上限（小时 `0` 为无上限） |
 | `sign.cult` / `sign.ls` | `18888` / `18888` | 签到奖励的修为 / 灵石 |
 | `pvp.atk_cd` / `def_cd` | `60` / `120` | 发起方 / 接受方切磋冷却（秒） |
-| `powerFormula` | `"realm / 10 * cult / 100"` | 战力计算公式，变量：修为 `cult`、境界 `realm` |
+| `powerFormula` | `"realm / 10 * cult / 100"` | 战力计算公式 变量：修为 `cult` 境界 `realm` |
 
 ### setting.yaml（功能开关）
 
@@ -185,15 +189,15 @@ self_add_rate: true
 | `group` | `0` | 群黑白名单：`0` 无 / `1` 黑名单 / `2` 白名单 |
 | `blackGroup` / `whiteGroup` | `[]` / `[]` | 黑名单群 / 白名单群 |
 | `TextStyle` | `1` | 输出文本样式：`0` 普通文本 / `1` Markdown |
-| `priority` | `1000` | 指令优先级（数字越小优先级越大，**改后需重启**） |
+| `priority` | `1000` | 指令优先级（数字越小优先级越大 **改后需重启**） |
 | `cronBackup` | `0 0 * * * *` | 修仙定时备份 cron（**改后需重启**） |
-| `maxBackupFile` | `10` | 修仙备份文件上限，超出后自动删除最旧的 |
+| `maxBackupFile` | `10` | 修仙备份文件上限 超出后自动删除最旧的 |
 | `contact.peerUid` | `u_KX6qPA4vv-EbmUhf0enyNg` | 联系主人的 QQUid（不是 QQ 号） |
 | `contact.peerName` | `魔族陌` | 联系主人的外显文本 |
 
 ### Realm.yaml（境界表）
 
-顶层只有一个 `Realms` 数组，共 147 级，从「练气初期」到「永恒•仙境」，**必须按境界从低到高排列**。
+顶层只有一个 `Realms` 数组 共 147 级 从「练气初期」到「永恒•仙境」 **必须按境界从低到高排列**
 
 | 字段 | 示例值 | 说明 |
 | --- | --- | --- |
@@ -230,10 +234,10 @@ self_add_rate: true
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `sect_level[].up_exp` / `memberMax` | `0` / `10` | 宗门升级需要的宗门经验 / 人数上限，一行一级，共 10 级 |
+| `sect_level[].up_exp` / `memberMax` | `0` / `10` | 宗门升级需要的宗门经验 / 人数上限 一行一级 共 10 级 |
 | `sect_level[].sign.cult` / `sign.ls` / `sign.sectExp` | `10888` / `10888` / `100` | 每日签到奖励：修为 / 灵石 / 宗门经验 |
 | `sect_validation.audit.mode` | `0` | 审核模式：`0` 手动 / `1` AI / `2` 关键词 / `3` 无需审核 |
-| `sect_validation.audit.keywords` | `[]` | 黑名单词，仅关键词审核模式触发 |
+| `sect_validation.audit.keywords` | `[]` | 黑名单词 仅关键词审核模式触发 |
 | `sect_validation.name.max` / `min` / `newline` | `8` / `1` / `false` | 宗门名称长度上限（`-1` 无上限）/ 下限 / 是否允许换行 |
 | `sect_validation.desc.max` / `min` / `newline` | `100` / `0` / `true` | 宗门简介长度上限 / 下限 / 是否允许换行 |
 | `sect_up_reset` | `false` | 宗门升级后经验是否重置为 0 |
@@ -243,7 +247,7 @@ self_add_rate: true
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `rankTitle.validDays` | `7` | 称号有效期（天），`0` 表示永久 |
+| `rankTitle.validDays` | `7` | 称号有效期（天） `0` 表示永久 |
 | `rankTitle.cron` | `0 0 0 ? * 1` | 定时发放称号的 cron |
 | `rankTitle.cult` / `ls` / `power` / `retreat` | 各 3 个称号 | 修为榜 / 灵石榜 / 战力榜 / 闭关榜的称号名列表 |
 | `cleanTitle.cron` | `0 0 0 * * *` | 定时清理过期称号的 cron |
@@ -252,15 +256,15 @@ self_add_rate: true
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `root_drop.five_elements` / `advanced` / `supreme` / `mozumo` | `79` / `15` / `5` / `1` | 各档灵根掉落概率（%），**四项之和必须等于 100** |
-| `sroot[].id` / `name` | `1` / `金灵根` | 灵根 ID（唯一，不与物品 ID 冲突）/ 名称 |
+| `root_drop.five_elements` / `advanced` / `supreme` / `mozumo` | `79` / `15` / `5` / `1` | 各档灵根掉落概率（%） **四项之和必须等于 100** |
+| `sroot[].id` / `name` | `1` / `金灵根` | 灵根 ID（唯一 不与物品 ID 冲突）/ 名称 |
 | `sroot[].addition` | `1.0` | 灵根提供的战力加成 |
 | `sroot[].level` | `five_elements` | 该灵根所属概率档 |
 | `obtain_sroot_ls` / `wash_sroot_ls` | `100000` / `50000` | 获取灵根 / 洗灵根需要的灵石 |
 
-## 四、群管 `config/groupAdmin/`
+## 四 群管 `config/groupAdmin/`
 
-这一组只有 `setting.yaml`，控制「魔族陌:官机群管」模块（`apps/groupAdmin/groupAdmin.js`），代码里读的是 `Config.groupAdmin.setting.*`。
+这一组只有 `setting.yaml` 控制「魔族陌:官机群管」模块（`apps/groupAdmin/groupAdmin.js`） 代码里读的是 `Config.groupAdmin.setting.*`
 
 ```yaml [config/groupAdmin/default/setting.yaml]
 # 启用群管
@@ -272,42 +276,44 @@ priority: 100
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enable` | `false` | 群管总开关。**默认关闭**，不打开的话 `#禁言` / `#解禁` / `#解除全部禁言` 都不会响应 |
-| `priority` | `100` | 群管指令优先级，数字越小越先响应（**改后需重启**） |
+| `enable` | `false` | 群管总开关 **默认关闭** 不打开的话 `#禁言` / `#解禁` / `#解除全部禁言` 都不会响应 |
+| `priority` | `100` | 群管指令优先级 数字越小越先响应（**改后需重启**） |
 
-::: warning 这一组没有锅巴面板
-`guoba/schemas/index.js` 只注册了 9 组 schema，`groupAdmin` 不在其中——**群管的开关只能改 YAML**，锅巴面板里找不到它。改完 `enable` 保存即可生效，改 `priority` 需要重启机器人。
+功能用法见 [群管](/feature/group-admin)
 
-另外它默认是 `false`：装上插件后群管指令是不工作的，想用必须手动打开。
-:::
-
-功能用法见 [群管](/feature/group-admin)。
-
-## 五、管理台登录 `config/panel/`
+## 五 管理台登录 `config/panel/`
 
 ### login.yaml
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `host` | `auto` | 管理台对外展示的服务器地址，`auto` 表示自动获取本机 IP |
+| `host` | `auto` | 管理台对外展示的服务器地址 `auto` 表示自动获取本机 IP |
 | `port` | `11451` | 管理台监听端口 |
-| `password` | `""` | 管理台登录密码，默认是空值（空值无法登录，必须先设一个）。明文或 SHA-256 十六进制串都可以，面板保存时会自动摘要后再写入 |
+| `password` | `""` | 管理台登录密码 默认是空值（空值无法登录 必须先设一个） 明文或 SHA-256 十六进制串都可以 面板保存时会自动摘要后再写入 |
 | `totp.enabled` | `false` | 是否启用两步验证 |
-| `totp.secret` | `""` | TOTP 密钥（Base32），不会回显到锅巴面板与任何前端接口 |
-| `trustProxy` | `false` | 反向代理 / CDN 信任设置，决定 `req.ip` 怎么解析、登录限流按哪个 IP 记账：`false` 直连暴露 / `1` 一层反代 / `2` CDN+反代 / `true` 完全信任头（**改后需重启**，详见 [部署与安全](/webui/security)） |
+| `totp.secret` | `""` | TOTP 密钥（Base32） 不会回显到锅巴面板与任何前端接口 |
+| `trustProxy` | `false` | 反向代理 / CDN 信任设置 决定 `req.ip` 怎么解析 登录限流按哪个 IP 记账：`false` 直连暴露 / `1` 一层反代 / `2` CDN+反代 / `true` 完全信任头（**改后需重启** 详见 [部署与安全](/webui/security)） |
 
-账号密码与两步验证的做法见 [部署与安全](/webui/security)。
+账号密码与两步验证的做法见 [部署与安全](/webui/security)
 
 ## 手改 YAML 的注意事项
 
-1. **缩进只用空格**：一级 2 个空格，不要用 Tab；层级错了插件会读到 `{}` 或直接报「读取配置文件失败」。
-2. **编码固定 UTF-8**：Windows 记事本另存时选 UTF-8（无 BOM），不要存成 GBK，否则中文境界名、妖兽名会变乱码。
-3. **含特殊字符的值要加引号**：例如 `powerFormula: "realm / 10 * cult / 100"`、含 `#` 或 `:` 的文本，不加引号会被当作注释或键值分隔符。
-4. **改完重启**：`Redis.yaml`、`setting.yaml` 的 `priority` / `forceSharp` / `cronBackup`、`groupAdmin/setting.yaml` 的 `priority`、`login.yaml` 的 `host` / `port` / `trustProxy` 都属于「修改后需要重启才能生效」；其余数值与数据类改动保存后即时生效。`fayan.yaml` / `makeMessage.yaml` 曾在 1.3.0 从 `config/config/` 搬到 `config/example/`，属于文件搬迁，插件本身不需要重启，但旧路径下的文件不会被读取，自定义值要手动搬到新目录。
-5. **别改坏数据结构**：数组项必须有 `-`；`Realms` 必须按境界从低到高；`pills` / `arts` 的 `id` 必须唯一；`root_drop` 四项之和必须为 100；`sect_level` 一行一级，删行会改变宗门等级总数。
-6. **先备份**：直接把 `config/xiuxian/config/` 整个复制一份再改。注意指令与管理台里的「修仙备份」备份的是 Redis 里的 `Mozu:xiuxian:*` 数据（玩家、宗门、兑换码等），**不包含这些 YAML 文件**。
-7. **能用面板就别手写**：锅巴面板与管理台的修仙配置页在保存前会做 ID 重复、概率总和等校验，手写则没有任何校验。
-8. **面板会重写文件**：从面板保存时插件会用 YAML 库重新序列化整个文件，你手写的排版（空行、对齐、注释位置）可能被重排，数据不会丢。
+1. **缩进只用空格**：一级 2 个空格 不要用 Tab
+ 层级错了插件会读到 `{}` 或直接报「读取配置文件失败」
+2. **编码固定 UTF-8**：Windows 记事本另存时选 UTF-8（无 BOM） 不要存成 GBK 否则中文境界名 妖兽名会变乱码
+3. **含特殊字符的值要加引号**：例如 `powerFormula: "realm / 10 * cult / 100"` 含 `#` 或 `:` 的文本 不加引号会被当作注释或键值分隔符
+4. **改完重启**：`Redis.yaml` `setting.yaml` 的 `priority` / `forceSharp` / `cronBackup` `groupAdmin/setting.yaml` 的 `priority` `login.yaml` 的 `host` / `port` / `trustProxy` 都属于「修改后需要重启才能生效」
+ 其余数值与数据类改动保存后即时生效
+ `fayan.yaml` / `makeMessage.yaml` 曾在 1.3.0 从 `config/config/` 搬到 `config/example/` 属于文件搬迁 插件本身不需要重启 但旧路径下的文件不会被读取 自定义值要手动搬到新目录
+5. **别改坏数据结构**：数组项必须有 `-`
+ `Realms` 必须按境界从低到高
+ `pills` / `arts` 的 `id` 必须唯一
+ `root_drop` 四项之和必须为 100
+ `sect_level` 一行一级 删行会改变宗门等级总数
+6. **先备份**：直接把 `config/xiuxian/config/` 整个复制一份再改
+ 注意指令与管理台里的「修仙备份」备份的是 Redis 里的 `Mozu:xiuxian:*` 数据（玩家 宗门 兑换码等） **不包含这些 YAML 文件**
+7. **能用面板就别手写**：锅巴面板与管理台的修仙配置页在保存前会做 ID 重复 概率总和等校验 手写则没有任何校验
+8. **面板会重写文件**：从面板保存时插件会用 YAML 库重新序列化整个文件 你手写的排版（空行 对齐 注释位置）可能被重排 数据不会丢
 
 ## 相关链接
 
@@ -316,4 +322,4 @@ priority: 100
 - [内置管理台](/webui/)
 - [修仙数据扩展](/develop/xiuxian-data)
 - [群管](/feature/group-admin)
-- [天选之人](/feature/whois)
+- [天选之人](/feature/chosenOne)

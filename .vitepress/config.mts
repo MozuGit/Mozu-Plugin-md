@@ -1,11 +1,12 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
+import { llmsDevPlugin, writeLlmsFiles } from './llms/index.mts'
 
 const REPO = 'https://github.com/MozuGit/Mozu-Plugin'
 const SITE_REPO = 'https://github.com/MozuGit/Mozu-Plugin-md'
 
 export default defineConfig({
   lang: 'zh-CN',
-  title: 'Mozu-Plugin',
+  title: '魔族陌插件 | Mozu-Plugin',
   titleTemplate: ':title | Mozu-Plugin',
   description: '适用于 TRSS-Yunzai 的娱乐功能插件，内置魔族陌修仙、群管禁言、伪造聊天、发言统计与可视化配置面版',
 
@@ -32,6 +33,12 @@ export default defineConfig({
 
   sitemap: {
     hostname: 'https://mozumiao.com/'
+  },
+
+  buildEnd: writeLlmsFiles,
+
+  vite: {
+    plugins: [llmsDevPlugin()]
   },
 
   themeConfig: {

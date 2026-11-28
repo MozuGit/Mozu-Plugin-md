@@ -40,6 +40,9 @@ pnpm preview    # 预览构建产物
 ## 写作约定
 
 - 每页以单个 `# 一级标题` 开头 正文从 `##` 开始
+- 正文**不用中文逗号句号**：断句用空格 一口气读下来 一句一行
+  全角标点只留 `：` 与 `（）`（代码里的括号另算） 需要停顿就换行 不要用 `。` `，` `；`
+- 能用表格就别写段落 配置项 指令 报错原因一律上表
 - 侧边栏在 `.vitepress/config.mts` 的 `sidebar()` 中维护 新增页面记得同步
 - 每页底部的「在 GitHub 上编辑此页面」由 `.vitepress/config.mts` 的 `editLink` 提供 指向本仓库 `MozuGit/Mozu-Plugin-md` 的 `main` 分支
 - 内部链接写 `/guide/install` 这样的绝对路径（`cleanUrls: true` 不带 `.html`）

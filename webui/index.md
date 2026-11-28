@@ -89,11 +89,17 @@ try {
 
 ### 首页（`/xiuxian`）
 
-- 「魔族陌修仙」卡片：修仙人数 宗门数量 **昨日新增（新注册）** 三个统计值
-- 「修仙活跃分析」卡片：右上角可切换 **近 7 天 / 近 10 天 / 近 14 天 / 近 30 天 / 近一年**
+- 页面顶部是「数据概览」标题与一句说明 右上角显示「更新于 HH:mm:ss」与一个刷新按钮（只重拉数据 不刷新浏览器）
+- 「修仙概况」卡片：修仙人数 宗门数量 **昨日新增（新注册）** 三个统计值
+- 「修仙活跃分析」卡片：右侧一排胶囊按钮切换 **近 7 天 / 近 10 天 / 近 14 天 / 近 30 天 / 近一年**
  下方显示今日活跃人数与「近 N 天平均人数」（选近一年时是月均） 再下面是趋势图
 - 点趋势图的某一天（近一年则点某个月）会弹窗列出当天活跃玩家 含修仙 ID 与 openid openid 可点击复制
 - 数据来自 `GET /api/xiuxian/getInfo?range=N` 与 `GET /api/xiuxian/get_active_players?date=`（近一年用 `?month=`）
+
+::: tip 手机上趋势图要左右滑
+窄屏下趋势图会变成可横向滑动的长图 拖动图表就能看更早或更晚的数据
+图下方会给一行提示（`左右滑动图表 查看完整趋势`） 滑到两端时变成「向右滑动图表 查看更早数据」 / 「向左滑动图表 查看后续数据」
+:::
 
 ### 修仙配置（`/xiuxian/config`）
 
@@ -178,10 +184,17 @@ try {
 | `GET/POST /api/xiuxian/backup` | `getlist` / `backup` / `restore` / `delete` |
 | `GET /api/about/getInfo` | 插件版本 作者与最新版本 |
 
+::: tip 401 只在公共层处理一次
+页面里的请求统一走 `web/src/api/http.js`：它自动带上 `Authorization` 头 把响应解包成 `data` 并把失败包成带 `code` / `status` 的 `ApiError`
+`web/src/main.js` 里注册了 401 回调 任何接口返回 401 都会清掉 `localStorage.token` 提示「token过期或无效」并跳回 `/login`
+所以页面代码里看不到零散的 401 判断 自己写新页面时也**不要**再抄一遍 直接用 `request()` / `requestRaw()` 就行
+:::
+
 ## 界面：琉璃拟态（Liquid Glass）
 
 管理台整体换了一套皮肤 **常驻 没有开关**
 样式集中在 `web/src/styles/liquid-glass.css` 指针高光由 `web/src/composables/useGlassPointer.js` 提供 都在 `web/src/main.js` 里一次性引入
+页面骨架（大标题 一行说明 胶囊导航 分区卡片 表格空状态）则统一在 `web/src/styles/page.css` 里 修仙几个子页与设置页现在共用同一套结构
 
 直接能看到的：
 
@@ -235,7 +248,14 @@ app.use(express.static(path.join(__dirname, '..', 'web', 'public')))
 | `web/` | 前端根目录（Vite 的 `root`） `web/index.html` 是入口模板 |
 | `web/src/` | 前端源码（改这里） |
 | `web/src/styles/liquid-glass.css` | 全局主题样式（玻璃拟态 + Ant Design 重绘） |
+| `web/src/styles/page.css` | 分区页通用骨架与移动端样式（原 `settings.css` 改名而来） |
+| `web/src/api/http.js` | 唯一的请求出口：带 token 解包 `data` 处理 401 抛 `ApiError` |
 | `web/src/composables/useGlassPointer.js` | 指针跟随高光的组合式函数 |
+| `web/src/composables/useMobile.js` | 768px 断点的响应式判断 窄屏时外壳自动收起侧边栏 |
+| `web/src/composables/useAuthGuard.js` | 页面级登录检查：没 token 就提示「请先登录」并跳 `/login` |
+| `web/src/composables/useSessionCache.js` | `sessionStorage` 列表缓存（默认 5 分钟） 减少来回切页时的重复请求 |
+| `web/src/composables/useVisibilityRefresh.js` | 标签页重新可见时再拉一次数据 |
+| `web/src/constants/table.js` | 表格统一文案：`createTableLocale()` 管空状态与「取消排序」 |
 | `server/static/` | 构建产物（浏览器实际加载的文件） |
 | `web/public/` | 不参与打包的静态资源：字体 `Mo.png` `favicon.ico` |
 | `vite.config.js` | 构建配置：`root: 'web'` `outDir: '../server/static'` `copyPublicDir: false` 输出文件名统一走 `assets/index.*` |

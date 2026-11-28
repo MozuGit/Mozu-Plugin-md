@@ -146,6 +146,7 @@ Caddy 默认就会为该域名申请并续期 HTTPS 证书
 | 存储 | 服务端以 Redis 字符串键 `Mozu:panel:token:<token>` 保存（值为 `1`） 浏览器存在 `localStorage` |
 | 校验 | 每个受保护接口用 `isTokenValid()` → `Redis.exists()` 判断 键存在即有效 |
 | 有效期 | **7 天**：`lib/panelAuth.js` 的 `TOKEN_TTL = 60 * 60 * 24 * 7` 写入时带 `EX` 到期由 Redis 自动清除 |
+| 过期后的表现 | 下一次请求拿到 401 时 前端会清掉浏览器里的 token 提示「token过期或无效」并跳回 `/login` 这一步统一在 `web/src/main.js` 注册的回调里做 各页面不再自己判断 |
 | 退出登录 | **设置 → 安全 → 退出登录** 调 `/api/login?action=exit` 删掉该 token 键 并**总是**返回成功（token 本就无效时回「已退出登录」） |
 | 升级影响 | 服务启动时会执行一次 `Redis.del('Mozu:panel:token')` 清掉旧版本遗留的集合键——升级后**所有旧登录态都会失效** 需要重新登录 |
 | 改密码的副作用 | 通过 **设置 → 安全 → 访问密码** 改密码时 会在签发新 token 的同时**删掉其余所有 token** 其他设备立即掉线 直接手改 `login.yaml` 则不会影响已有登录 |

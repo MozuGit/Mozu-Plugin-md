@@ -24,13 +24,13 @@
 
 | 模块 | 入口文件 | 能做什么 | 生效条件 |
 | --- | --- | --- | --- |
-| 魔族陌修仙 | `apps/xiuxian/xiuxian.js`（主指令） `help.js`（帮助） `title.js`（称号） `backup.js`（备份还原） | 修炼 开采 突破 闭关 宗门 妖兽 秘境 丹药 功法 灵根 兑换码等 指令表发 `修仙帮助` 获取 | 只对 `QQBot` 适配器生效 且 `Config.xiuxian.setting.enable` 为真 群黑白名单通过 数据全部存在 Redis |
+| 魔族陌修仙 | `apps/xiuxian/xiuxian.js`（主指令） `help.js`（帮助） `title.js`（称号） `backup.js`（备份还原） | 修炼 开采 突破 闭关 切磋 双修 宗门 妖兽 秘境 丹药 功法 灵根 兑换码等 指令表发 `修仙帮助` / `修仙菜单` 获取 | 只对 `QQBot` 适配器生效 且 `Config.xiuxian.setting.enable` 为真 群黑白名单通过 数据全部存在 Redis |
 | 伪造聊天 | `apps/example/makeMessage.js` | `#伪造聊天…` 生成合并转发的聊天记录 `#伪造复读 <文本> <次数>` 随机成员复读 | `Config.example.makeMessage.enable` 私聊不支持 `onlyMaster` 可限制为仅主人 在 `QQBot` 适配器下会被直接跳过 |
 | 发言统计 | `apps/example/fayan.js` | `#发言榜` 查日/周/月榜 `#清除发言 @某人` `#清除本群发言` 清记录 | 需要 Redis 两个清除指令限主人 非 QQBot 走纯文本 QQBot 下可发 Markdown + 按钮 |
 | 定时点赞 | `apps/example/like.js` | 按 cron 定时给 `targets` 里的 QQ 点赞（调用 OneBot 的 `send_like` 类接口） 可配批次 单批次数与批次间隔 | `Config.example.like.enable` 默认 **false** 且 `targets` 不能为空 需要适配器提供 `sendApi` / `sendLike` / `like` 之一 **没有群指令** 纯定时任务 |
 | 天选之人 | `apps/example/chosenOne.js` | `天选之人` 随机抽一个群成员禁言 5～60 秒 `self_add_rate` 打开时发起人有约三成概率自己中招 | `Config.example.chosenOne.enable` 默认 **true** 仅 `QQBot` 仅群聊 机器人必须是群管理 原模块名为 `whois` |
-| 群管 | `apps/groupAdmin/groupAdmin.js` | `#禁言` / `#解禁` / `#解除全部禁言` / `#踢`（`#踢黑` 同时拉黑）/ `我要自闭`（禁言自己） 可一次 @ 多人 支持中文数字与秒/分/时/天等时间单位 | 仅 `QQBot` `Config.groupAdmin.setting.enable` 默认 **false**（锅巴面板「官机群管」分组或手改 YAML 都能打开） 机器人必须是群管理 改别人需群主 / 群管 / 主人 `我要自闭` 普通群员就能用 |
-| QQBot 接口 | `apps/interface.js` | 给 QQBot 适配器补群信息 群内机器人状态 禁言 入群申请列表等接口 并把 `mqqapi`/`laTex`/`qagent` 挂到 `global.Mozu` | `Config.config.interface.enable` 默认 **false** 要去锅巴面板手动打开 仅 QQBot 注意群管与天选之人是直接调 `model/QQBot/interface.js` 的 **不依赖**这个开关 |
+| 群管 | `apps/groupAdmin/groupAdmin.js`（指令） `message.js`（撤回用的消息记录） | `#禁言` / `#解禁` / `#撤回 [数量]` / `#解除全部禁言` / `#踢`（`#踢黑` 同时拉黑）/ `我要自闭`（禁言自己） 可一次 @ 多人 支持中文数字与秒/分/时/天等时间单位 | 仅 `QQBot` `Config.groupAdmin.setting.enable` 默认 **false**（锅巴面板「官机群管」分组或手改 YAML 都能打开） 机器人必须是群管理 改别人需群主 / 群管 / 主人 `我要自闭` 普通群员就能用 |
+| QQBot 接口 | `apps/interface.js` | 给 QQBot 适配器补机器人 / 用户信息 / 群信息 / 群成员列表 / 入群申请与审批 / 禁言 / 撤回 / 分享链接等接口 并把 `mqqapi`/`laTex`/`qagent` 挂到 `global.Mozu` | `Config.config.interface.enable` 默认 **false** 要去锅巴面板手动打开 仅 QQBot 注意群管与天选之人是直接调 `model/QQBot/interface.js` 的 **不依赖**这个开关 |
 | 更新 | `apps/update.js` | `#魔族陌更新`（含强制变体） `#魔族陌更新日志` | 更新要主人权限 底层依赖云崽自带的更新模块 |
 
 各功能的具体指令 参数与限制见[功能](/feature/xiuxian)栏目

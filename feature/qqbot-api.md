@@ -40,6 +40,22 @@ README 中写得很直接：
 
 ## 新增了哪些接口
 
+### 机器人 用户与分享链接
+
+这三个挂在 `e` 上 不是 `e.group`：
+
+| 接口 | 用途 | 备注 |
+| --- | --- | --- |
+| `e.getBotInfo()` | 取机器人自己的详情 | `GET /users/@me` 失败时返回 `null` |
+| `e.getUserInfo(user_id)` | 取某个用户的基本信息 | `GET /v2/users/{openid}/info` 传进来的 ID 会先去掉 `self_id:` 前缀 失败返回 `null` |
+| `e.generateUrl(data = 'MozuInterface')` | 生成一个带 `callback_data` 的分享链接 | `POST /v2/generate_url_link` 返回响应里的 `data.url` |
+
+```js
+const bot = await e.getBotInfo()
+const user = await e.getUserInfo(raw.openid)
+const url = await e.generateUrl('MozuInterface')
+```
+
 ### 群信息与机器人状态
 
 | 接口 | 用途 | 备注 |
@@ -51,13 +67,29 @@ README 中写得很直接：
 
 群号在请求与缓存键里都会去掉 `self_id:` 前缀（`group_id.replace(this.e.self_id + ':', '')`）
 
+### 群成员列表与信息
+
+| 接口 | 用途 | 备注 |
+| --- | --- | --- |
+| `e.group.getMemberList()` | 取群成员完整列表 | `GET /v2/groups/{id}/members?cursor=` 官方接口按游标分页 这里自动翻页并把每页的 `members` 合并成一个数组 每页请求之间至少隔 1 秒 某一页失败就停在那一页 返回已经取到的部分 |
+| `e.group.getMemberInfo(openid)` | 取单个群成员的信息 | `GET /v2/groups/{id}/members/{openid}` 失败返回 `null` |
+
+```js
+const members = e.group?.getMemberList ? await e.group.getMemberList() : []
+const one = e.group?.getMemberInfo ? await e.group.getMemberInfo(raw.openid) : null
+```
+
+::: warning 成员多了会慢
+翻页之间的 1 秒间隔是**定额限速** 千人群要等将近一分钟 别在指令里同步调用 需要时就放到定时任务或后台跑
+:::
+
 ### 群成员禁言
 
 | 接口 | 用途 | 备注 |
 | --- | --- | --- |
 | `e.group.muteMember(openid, time = 0, obj = [])` | 禁言（或解除禁言）群成员 `time` 单位为秒 `obj` 为可选的额外成员数组 | 通过 `POST /v2/groups/{group_id}/restrict_chat_setting` 实现 只有原本没有该方法时才会挂载 |
 | `e.group.muteMember(openid, 0)` | 解除禁言 | 该项的 `time` 为 `0` 时请求体里的 `op` 为 `del` 否则为 `add` 并按 `+08:00` 计算 `mute_expire_at` |
-| `e.group.muteMember(openid, time, [{ openid, time }])` | 一次处理多个成员 | 第三个参数 `obj` 是额外的 `{ openid, time }` 数组 会与第一个参数合并成待处理列表 某一项没写 `time` 时沿用第二个参数的值 写 `0` 则该项单独解除禁言 内部**每 20 个成员发一次请求**（`for (let i = 0; i < all.length; i += 20)`） 任何一批失败就立即返回 `false` 全部成功返回 `true` |
+| `e.group.muteMember(openid, time, [{ openid, time }])` | 一次处理多个成员 | 第三个参数 `obj` 是额外的 `{ openid, time }` 数组 会与第一个参数合并成待处理列表 某一项没写 `time` 时沿用第二个参数的值 写 `0` 则该项单独解除禁言 内部先按 `op` 把成员分成「解禁 `del`」与「禁言 `add`」两组 **再每组每 20 个成员发一次请求** 任何一批失败就立即返回 `false` 全部成功返回 `true` |
 | `e.group.getGroupMuteList()` | 获取当前群禁言列表 | 通过 `GET /v2/groups/{group_id}/restrict_chat_setting` 实现 返回响应里的 `data`（里面的 `members` 才是列表） 请求失败时返回 `[]` |
 | `e.group.kickMember(openid, addBlack = false, openids = [])` | 移除群成员 `addBlack` 为真时同时加入群黑名单 | 通过 `POST /v2/groups/{group_id}/batch_remove_members` 实现 请求体是 `{ member_openids, addBlack }` 同样**每 20 个成员发一次请求** |
 
@@ -67,11 +99,49 @@ README 中写得很直接：
 
 也就是说实际禁言时长会比填的多出约 1 秒 这一点在 [群管](/feature/group-admin) 里也一样
 
+::: tip 禁言与解禁现在分两组提交
+1.3.0 之前 `muteMember()` 把 `del` 与 `add` 混在同一批 `members` 里发 官方接口会直接报错
+现在先按 `op` 分成两组 再各自按 20 条切批 所以「一次既禁言 A 又解禁 B」也能正常完成
+:::
+
 ### 入群申请列表
 
 | 接口 | 用途 | 备注 |
 | --- | --- | --- |
 | `e.group.getJoinList()` | 获取入群申请列表 | 通过 `GET /v2/groups/{group_id}/join_request_list` 实现 返回官方响应里的 `result` 失败时返回 `{ list: [], next_cursor: '' }` |
+
+### 入群申请审批
+
+| 接口 | 用途 | 备注 |
+| --- | --- | --- |
+| `e.group.approve(openid, op, rejectMsg = '', addBlack = false)` | 通过或拒绝一条入群申请 | `POST /v2/groups/{group_id}/approval_join_request/{openid}` `op` 为 `true` 时请求体是 `op: 'approve'` 为 `false` 时是 `op: 'decline'` 并且才带 `reject_msg` 与 `add_black` 成功返回 `true` 失败返回 `false` |
+
+```js
+// 通过
+await e.group.approve(openid, true)
+// 拒绝 并附理由 + 拉黑
+await e.group.approve(openid, false, '资料不完整', true)
+```
+
+### 撤回群消息
+
+| 接口 | 用途 | 备注 |
+| --- | --- | --- |
+| `e.group.recallMsg(...message_id)` | 批量撤回群消息 | `DELETE /v2/groups/{group_id}/messages/{message_id}` 参数可以是一个 ID 数组或任意层级的嵌套（内部先 `flat(Infinity)` 并过滤 `null` `undefined` 空串） |
+
+撤回不是发一次请求就完 内部有自己的节奏：
+
+- 每 **10 条**一批 批与批之间固定歇 1 秒
+- 单条遇到 **429 限流**最多重试 3 次 有 `retry-after` 头就按它等 没有就按 1 / 2 / 4 秒退避
+- 401 403 这类非限流错误不重试
+- **全部成功返回 `true` 只要有一条没撤掉就返回 `false`**（失败的 ID 不会回传 需要自己记日志）
+
+```js
+const ok = await e.group.recallMsg(message_id)
+const ok2 = await e.group.recallMsg([id1, id2, [id3, id4]])
+```
+
+群管指令 `#撤回` 就是基于它实现的 用法见 [群管](/feature/group-admin#撤回消息)
 
 ### 底层的 `model/QQBot/interface.js`
 
@@ -80,14 +150,26 @@ README 中写得很直接：
 ```js
 import QQBotApi from '../model/QQBot/interface.js'
 
-const api = new QQBotApi(e)          // 构造时从 e 取 bot 与 group_id
-await api.getGroupInfo()             // GET  /v2/groups/{id}/info
-await api.getGroupBotState()         // GET  /v2/groups/{id}/bot_state
-await api.getGroupJoinList()         // GET  /v2/groups/{id}/join_request_list
-await api.getGroupMuteInfo()         // GET  /v2/groups/{id}/restrict_chat_setting
-await api.muteMember(openid, time)   // POST /v2/groups/{id}/restrict_chat_setting
-await api.kickMember(openid, false)  // POST /v2/groups/{id}/batch_remove_members
+const api = new QQBotApi(e)            // 构造时从 e 取 bot 与 group_id（私聊里没有 group_id 也不会报错）
+await api.getBotInfo()                 // GET    /users/@me
+await api.getUserInfo(user_id)         // GET    /v2/users/{openid}/info
+await api.generateUrl('MozuInterface') // POST   /v2/generate_url_link
+await api.getGroupInfo()               // GET    /v2/groups/{id}/info
+await api.getGroupBotState()           // GET    /v2/groups/{id}/bot_state
+await api.getGroupMemberList()         // GET    /v2/groups/{id}/members（自动翻页 每页间隔 1 秒）
+await api.getGroupMemberInfo(openid)   // GET    /v2/groups/{id}/members/{openid}
+await api.getGroupJoinList()           // GET    /v2/groups/{id}/join_request_list
+await api.approve(openid, true)        // POST   /v2/groups/{id}/approval_join_request/{openid}
+await api.recallMsg(message_id)        // DELETE /v2/groups/{id}/messages/{id}
+await api.getGroupMuteInfo()           // GET    /v2/groups/{id}/restrict_chat_setting
+await api.muteMember(openid, time)     // POST   /v2/groups/{id}/restrict_chat_setting
+await api.kickMember(openid, false)    // POST   /v2/groups/{id}/batch_remove_members
 ```
+
+::: tip 挂载时只看「有没有」 不覆盖
+`apps/interface.js` 里每个方法都套了一层 `if (!hasValue(目标, 方法名))` 也就是**适配器或别的插件已经给过同名方法时不再覆盖**
+其中 `e.getUserInfo()` 的挂载条件看的是 `e.user.info` 而不是 `e.getUserInfo` 如果适配器自己填了 `e.user.info` 这一个方法就不会挂上去 用之前最好先判断一下
+:::
 
 ::: tip `kickMember()` 只接受字符串
 `QQBotApi.kickMember()` 会对每个成员执行 `item.replace(...)` 所以传进去的必须是**裸 openid 字符串**（或其数组）
@@ -101,7 +183,12 @@ await api.kickMember(openid, false)  // POST /v2/groups/{id}/batch_remove_member
 反过来说：想让**别的插件**用上这些能力 才需要打开 `interface.enable`
 :::
 
-`getGroupInfo()` / `getGroupBotState()` 失败时返回 `null`（并打一条 `[魔族陌][Interface]` 的错误日志） `getGroupJoinList()` / `getGroupMuteInfo()` 失败时返回空结构而不是 `null`
+`getBotInfo()` / `getUserInfo()` / `getGroupInfo()` / `getGroupBotState()` / `getGroupMemberInfo()` 失败时返回 `null`（并打一条 `[魔族陌][Interface]` 的错误日志） `getGroupJoinList()` / `getGroupMuteInfo()` 失败时返回空结构而不是 `null` `approve()` / `recallMsg()` 失败时返回 `false`
+
+::: warning `generateUrl()` 失败会抛错而不是返回 null
+它把请求包在 `try` 里 但 `return result.data.url` 写在 `try` **外面** 请求失败时 `result` 还是 `null` 于是直接抛 `TypeError`
+调它的时候自己包一层 `try` 或者换成 `await api.generateUrl(...).catch(() => null)` 的写法
+:::
 
 ### 群人数自动维护
 
@@ -156,6 +243,21 @@ const joinList = e.group?.getJoinList ? await e.group.getJoinList() : false
 // 获取当前群禁言列表（注意列表在 .members 里）
 const muteInfo = e.group?.getGroupMuteList ? await e.group.getGroupMuteList() : []
 const muted = muteInfo?.members ?? []
+
+// 群成员：全部列表会自动翻页 单个成员直接传 openid
+const members = e.group?.getMemberList ? await e.group.getMemberList() : []
+const member = e.group?.getMemberInfo ? await e.group.getMemberInfo(openid) : null
+
+// 入群审批：第二个参数 true 通过 false 拒绝
+if (e.group?.approve) await e.group.approve(openid, false, '资料不完整', true)
+
+// 撤回消息：可以一次传多个（数组或嵌套数组都行）
+if (e.group?.recallMsg) await e.group.recallMsg([id1, id2])
+
+// 机器人自己 用户信息与分享链接挂在 e 上
+const bot = await e.getBotInfo?.()
+const user = await e.getUserInfo?.(openid)
+const shareUrl = await e.generateUrl?.('MozuInterface')
 
 // 判断机器人在群内是否为管理员
 if (e.group?.is_admin) { /* ... */ }

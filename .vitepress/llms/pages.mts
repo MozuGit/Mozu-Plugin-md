@@ -82,7 +82,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
     pages: [
       {
         route: '/feature/xiuxian',
-        description: '核心玩法与指令表 修炼 突破 闭关 宗门 妖兽 秘境 灵根 兑换码',
+        description: '核心玩法与指令表 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码',
       },
       {
         route: '/feature/make-message',
@@ -102,11 +102,11 @@ export const SECTIONS: LlmsSectionConfig[] = [
       },
       {
         route: '/feature/group-admin',
-        description: 'QQBot 适配器下的禁言与踢人 只在 QQBot 下可用 默认关闭',
+        description: 'QQBot 适配器下的禁言 解禁 撤回 与踢人 只在 QQBot 下可用 默认关闭',
       },
       {
         route: '/feature/qqbot-api',
-        description: '给 QQBot 适配器补的群信息 禁言 入群申请等接口 默认关闭',
+        description: '给 QQBot 适配器补的机器人 用户 群成员 禁言 入群审批 撤回等接口 默认关闭',
       },
     ],
   },

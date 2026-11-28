@@ -14,11 +14,11 @@ Mozu-Plugin 是适用于 [TRSS-Yunzai](https://github.com/TimeRainStarSky/Yunzai
 | 快速开始 | [安装](/guide/install) | 克隆到 `./plugins/Mozu-Plugin` 安装依赖 重启后怎么确认载入成功 |
 | 快速开始 | [更新与卸载](/guide/update) | 指令更新与手动更新 卸载步骤 数据清理与备份还原 |
 | 快速开始 | [常见问题](/guide/faq) | 指令没反应 依赖装不上 面板看不到插件 管理台与 Redis 排错 |
-| 功能 | [魔族陌修仙](/feature/xiuxian) | 修炼 突破 闭关 宗门 妖兽 秘境 灵根 兑换码等玩法与指令表 |
+| 功能 | [魔族陌修仙](/feature/xiuxian) | 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码等玩法与指令表 |
 | 功能 | [伪造聊天](/feature/make-message) | `#伪造聊天` 与 `#伪造复读` 的语法 图片与时间戳写法 |
 | 功能 | [发言统计](/feature/fayan) | `#发言榜` 日/周/月榜 发言记录清除与统计口径 |
 | 功能 | [定时点赞](/feature/like) | 定时给指定 QQ 点赞 只有定时任务 没有群指令 默认关闭 |
-| 功能 | [QQBot 接口](/feature/qqbot-api) | 插件补的 QQBot 适配器接口（群信息 禁言 入群申请等） 默认关闭 |
+| 功能 | [QQBot 接口](/feature/qqbot-api) | 插件补的 QQBot 适配器接口（机器人 用户 群信息 群成员 禁言 入群审批 撤回等） 默认关闭 |
 | 配置 | [锅巴面板配置](/config/guoba) | 在锅巴面板里改 Redis 管理台 修仙 官机群管 示例功能 AI 审核 接口开关 |
 | 配置 | [配置文件说明](/config/files) | `config/*/default/*.yaml` 与 `config/*/config/*.yaml` 的关系和每个字段 |
 | 配置 | [AI 自动审核](/config/openai) | 修仙宗门名称/简介的 AI 审核配置：`baseURL` `model` `apiKey` |

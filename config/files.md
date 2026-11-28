@@ -49,6 +49,11 @@ Mozu-Plugin/
 想「清空」某个列表请显式写 `[]`
 :::
 
+::: info 目录是自动扫描的 不再写死
+`model/Config/Config.js` 启动时会扫 `config/` 下的**所有子目录** 只要该目录里有 `default/` 或 `config/` 子目录就会被加载（按名字排序 以 `.` 开头的目录跳过）
+所以上面这五组只是「仓库此刻的样子」：新增一组配置不需要再改代码 建好 `config/<新组>/default/*.yaml` 就能用 `Config.<新组>.<文件名>` 读到
+:::
+
 ## 一 通用配置 `config/config/`
 
 ### Redis.yaml
@@ -177,6 +182,11 @@ self_add_rate: true
 | `retreat.cult` / `retreat.max` | `5000` / `24` | 每小时闭关修为 / 闭关上限（小时 `0` 为无上限） |
 | `sign.cult` / `sign.ls` | `18888` / `18888` | 签到奖励的修为 / 灵石 |
 | `pvp.atk_cd` / `def_cd` | `60` / `120` | 发起方 / 接受方切磋冷却（秒） |
+| `fortwo.cd` | `600` | 同一个人的双修间隔（秒） 发起与接受共用 |
+| `fortwo.max_count` | `3` | 每人每天双修次数上限（**填 `0` 不等于无上限** 原因见[双修](/feature/xiuxian#双修)） |
+| `fortwo.expire_time` | `180` | 双修邀请多久后失效（秒） |
+| `fortwo.cult_reference` | `100000` | 双修修为基准值 单次总量取它的 0.8 ~ 1.2 倍再乘 2 |
+| `fortwo.rate` / `same_sex_rate` | `100` / `50` | 异性 / 同性双修成功率（%） |
 | `powerFormula` | `"realm / 10 * cult / 100"` | 战力计算公式 变量：修为 `cult` 境界 `realm` |
 
 ### setting.yaml（功能开关）

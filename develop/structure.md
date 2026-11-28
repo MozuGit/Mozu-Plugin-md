@@ -16,7 +16,8 @@ Mozu-Plugin/
 │   │   ├── makeMessage.js # 魔族陌:伪造聊天
 │   │   └── chosenOne.js   # 天选之人（随机禁言一个人，原 whois.js）
 │   ├── groupAdmin/
-│   │   └── groupAdmin.js  # 魔族陌:官机群管（禁言 / 解禁 / 解除全部禁言）
+│   │   ├── groupAdmin.js  # 魔族陌:官机群管（禁言 / 解禁 / 撤回 / 解除全部禁言）
+│   │   └── message.js     # 记录群消息 ID（给 #撤回 用 没有 rule 只有监听）
 │   ├── xiuxian/
 │   │   ├── backup.js      # 魔族陌:修仙备份（含定时备份 task）
 │   │   ├── help.js        # 魔族陌:修仙帮助
@@ -46,13 +47,13 @@ Mozu-Plugin/
 │   │   ├── Version.js     # 路径、插件名、版本号
 │   │   └── YamlReader.js  # yaml 解析与回写
 │   ├── QQBot/
-│   │   └── interface.js   # QQBotApi：群信息 / 禁言 / 入群申请的直连封装
+│   │   └── interface.js   # QQBotApi：机器人 / 用户 / 群信息 / 群成员 / 禁言 / 入群审批 / 撤回的直连封装
 │   ├── ai/openai.js       # AI 文本审核
 │   ├── groupAdmin/
 │   │   ├── common.js      # checkPermission()：操作者 / 机器人权限校验
-│   │   └── groupAdmin.js  # 禁言列表读取与批量禁言
+│   │   └── groupAdmin.js  # 禁言列表读取 批量禁言 / 踢人 / 撤回
 │   └── xiuxian/
-│       ├── xiuxian.js     # 修仙核心逻辑
+│       ├── xiuxian.js     # 修仙核心逻辑（含双修 beginForTwo / acceptForTwo）
 │       ├── button.js      # 按钮生成
 │       ├── help.js        # 指令清单
 │       ├── RegExp.js      # 修仙指令正则
@@ -66,8 +67,10 @@ Mozu-Plugin/
 │   ├── public/            # 不参与打包的静态资源（字体 / Mo.png / favicon.ico）
 │   │   └── fonts/loli.ttf # 管理台可选字体 Loli（默认用系统字体）
 │   └── src/               # Vue3 管理台源码（App.vue / main.js / router / views）
-│       ├── composables/   # 组合式函数（useGlassPointer 指针高光、useAppearance 外观偏好）
-│       ├── styles/        # 全局样式（liquid-glass 玻璃拟态、appearance 外观、settings 设置页）
+│       ├── api/http.js    # 统一请求层（带 token、401 回调、错误包装、data 解包）
+│       ├── composables/   # 组合式函数（指针高光、外观、断点、登录检查、列表缓存、回前台刷新）
+│       ├── constants/table.js # 表格统一文案（空状态 / 取消排序）
+│       ├── styles/        # 全局样式（liquid-glass 玻璃拟态、appearance 外观、page 分区页骨架）
 │       └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
 ├── scripts/backup.js      # 离线 Redis 备份 / 还原脚本
 ├── server/
@@ -146,7 +149,8 @@ Mozu-Plugin/
 | `apps/example/like.js` | 定时点赞：只有 `task`（按 cron 给目标 QQ 点赞） 没有 `rule` |
 | `apps/example/makeMessage.js` | 伪造聊天 |
 | `apps/example/chosenOne.js` | 天选之人：随机抽一个群成员禁言几秒（插件名就叫「天选之人」 原文件名为 `whois.js`） |
-| `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#解除全部禁言` / `#踢`（`#踢黑`） |
+| `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#撤回` / `#解除全部禁言` / `#踢`（`#踢黑`） |
+| `apps/groupAdmin/message.js` | 不是 `plugin` 子类 只在文件顶层挂一个 `Bot.on('message')`：开着群管时把每条 QQBot 群消息的 `msg_idx` 与 `message_id` 写进 Redis 给 `#撤回` 用 |
 
 ::: tip 怎么加新模块
 完整流程见 [新增功能模块](/develop/module)
@@ -165,14 +169,14 @@ Mozu-Plugin/
 
 | 路径 | 说明 |
 | --- | --- |
-| `Config/Config.js` | 配置中心 启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录 并用 chokidar 监听改动 `dirCfgNames` 目前是 `config` `xiuxian` `groupAdmin` `example` `panel` 五个目录 可用 `Config.example.fayan` `Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml |
+| `Config/Config.js` | 配置中心 启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录 并用 chokidar 监听改动 目录列表由 `dirCfgNames` **自动扫描**得出（`config/` 下凡是带 `default/` 或 `config/` 的子目录都算 按名字排序 跳过 `.` 开头的目录） 可用 `Config.example.fayan` `Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml |
 | `Config/YamlReader.js` | 基于 `yaml` 包的读写封装 提供 `get / set / delete / addIn / jsonData` |
 | `Config/Version.js` | 导出 `Plugin_Path` `Plugin_Name` `Plugin_Version` `Plugin_pkg` |
-| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST /v2/groups/{id}/…` 这组请求（群信息 机器人状态 入群申请 禁言列表 禁言 `batch_remove_members` 踢人）封装成方法 `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** |
+| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST/DELETE /v2/…` 这组请求（机器人详情 用户信息 分享链接 群信息 机器人状态 群成员列表/信息 入群申请 入群审批 撤回消息 禁言列表 禁言 踢人）封装成方法 `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** 群成员列表翻页之间会自己等 1 秒 撤回按 10 条一批并对 429 重试 |
 | `groupAdmin/common.js` | `checkPermission(e, permission, role, isReply)`：同时校验操作者（主人 / 群主 / 群管）与机器人（是否群管理）权限 失败时直接回复原因 |
-| `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表 `muteMembers(members)` 批量禁言（`time` 为 0 即解禁） `kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组 也可传 `{ member_openid }` 对象数组 内部会先取出 openid） |
+| `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表 `muteMembers(members)` 批量禁言（`time` 为 0 即解禁） `kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组 也可传 `{ member_openid }` 对象数组 内部会先取出 openid） `recallMsg(...ids)` 批量撤回 |
 | `ai/openai.js` | `aiAuditText()`：把用户文本丢给 OpenAI 兼容接口判断是否违规 |
-| `xiuxian/xiuxian.js` | 修仙核心：境界突破 修炼开采 闭关 切磋 妖兽 秘境 储物袋 宗门 排行榜等 |
+| `xiuxian/xiuxian.js` | 修仙核心：境界突破 修炼开采 闭关 切磋 双修 妖兽 秘境 储物袋 宗门 排行榜等 |
 | `xiuxian/tools/xiuxianText.js` | 指令文案层 按 `commandHandlers` 与 `prefixHandlers` 分发并拼装 Markdown |
 | `xiuxian/button.js` | 拼装各种按钮组 |
 | `xiuxian/help.js` / `RegExp.js` | 指令清单与指令正则 |
@@ -187,6 +191,11 @@ Mozu-Plugin/
 
 五个子目录结构完全一致：`default/` 是随仓库发布的默认值 `config/` 是运行时自动生成 被 `.gitignore` 忽略的用户配置
 读取路径就是 `<组名>.<文件名>` 例如 `Config.example.fayan`
+
+::: tip 目录不是写死的
+`Config.js` 的 `dirCfgNames` 是个 getter 每次扫 `config/` 下的子目录 只要有 `default/` 或 `config/` 就纳入（按名字排序 跳过 `.` 开头的）
+所以新增一组配置只要建目录 不用回代码里登记 这也是 2026-11 那次重构去掉手写数组的原因
+:::
 
 | 目录 | 内容 |
 | --- | --- |
@@ -243,9 +252,22 @@ Mozu-Plugin/
 | 设置 | `web/src/views/settings.vue`（外壳 默认跳到 `appearance`） 子页 `settings/appearance.vue`（外观） `settings/security.vue`（安全） |
 | 关于 | `web/src/views/about.vue` |
 
+请求与状态现在都收进了公共层：
+
+| 文件 | 作用 |
+| --- | --- |
+| `web/src/api/http.js` | 唯一的请求出口：`request()` 解包 `data` `requestRaw()` 返回完整响应体 自动带 token 401 时清 token 并交给 `main.js` 注册的回调 其它失败抛 `ApiError`（带 `code` / `status`） |
+| `web/src/composables/useAuthGuard.js` | 页面级登录检查 `ensureAuth()`：没 token 就提示「请先登录」并跳 `/login` |
+| `web/src/composables/useMobile.js` | 768px 断点判断 `App.vue` 用它自动收起侧边栏 各页用它切换移动端布局 |
+| `web/src/composables/useSessionCache.js` | 把列表缓存进 `sessionStorage`（默认 5 分钟） 切回来时先显示缓存再请求 |
+| `web/src/composables/useVisibilityRefresh.js` | 标签页重新可见时刷新数据 |
+| `web/src/constants/table.js` | `createTableLocale()`：统一表格空状态与「取消排序」文案 |
+| `web/src/styles/page.css` | 分区页通用骨架与移动端样式（原 `settings.css`） |
+
 外观偏好由 `web/src/composables/useAppearance.js` 统一管理 存在 `localStorage` 的 `mozu:panel:appearance:v1` 通过 CSS 变量作用到 `web/src/styles/appearance.css`
 这两处都不经过后端
 
 路由守卫除了「无 token 跳登录页」 还会把**已登录却访问 `/login`** 的用户直接送到 `/xiuxian`——早期版本这里回跳来源路径 从根路径进来时会来回弹 形成重定向循环
+token 过期不再由每个页面各自判断：`main.js` 给 `http.js` 注册了 401 回调 统一清 token、提示并回登录页
 
 改完前端需要重新执行 `pnpm build` 产物会覆盖 `server/static` 刷新页面即可看到效果

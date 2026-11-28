@@ -23,7 +23,7 @@ hero:
 features:
   - icon: 🎮
     title: 玩法丰富
-    details: 魔族陌修仙（境界 · 宗门 · 妖兽 · 秘境 · 兑换码） 群管禁言 天选之人 伪造聊天 发言统计 定时点赞 QQBot 接口扩展 开箱即用的群聊娱乐全家桶
+    details: 魔族陌修仙（境界 · 宗门 · 妖兽 · 秘境 · 双修 · 兑换码） 群管禁言 天选之人 伪造聊天 发言统计 定时点赞 QQBot 接口扩展 开箱即用的群聊娱乐全家桶
   - icon: 🧩
     title: 可视化配置
     details: 支持锅巴面板一键配置所有开关 插件自带 Vue3 + Ant Design Vue 管理台 琉璃拟态（Liquid Glass）界面 修仙玩家 宗门 CDK 与备份均可在线管理

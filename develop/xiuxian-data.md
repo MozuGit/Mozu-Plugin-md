@@ -139,6 +139,7 @@ rankTitle:
 `retreat.cult` 是闭关收益 `retreat.max` 是闭关时长上限（小时 0 为无上限）
 `sign.cult` / `sign.ls` 是修仙签到奖励
 `pvp.atk_cd` / `def_cd` 是切磋发起方与接受方冷却
+`fortwo` 是双修数值：`cd` 冷却 `max_count` 每日次数 `expire_time` 邀请有效期 `cult_reference` 修为基准 `rate` / `same_sex_rate` 异性与同性成功率 玩法见[双修](/feature/xiuxian#双修)
 `powerFormula` 是战力公式 可用变量为 `cult` `realm` 默认 `"realm / 10 * cult / 100"`
 
 ## sroot.yaml —— 灵根

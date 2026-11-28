@@ -113,6 +113,9 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | 修仙玩法设置 | `xiuxian.xiuxian.retreat.cult` / `retreat.max` | 每小时闭关修为 / 单次闭关时间上限（小时 `0` 为无上限） |
 | 修仙玩法设置 | `xiuxian.xiuxian.sign.cult` / `sign.ls` | 每日签到获得的修为 / 灵石 |
 | 修仙玩法设置 | `xiuxian.xiuxian.pvp.atk_cd` / `def_cd` | 发起方 CD / 被动方 CD（秒） |
+| 双修配置 | `xiuxian.xiuxian.fortwo.cd` / `max_count` / `expire_time` | 双修冷却（秒）/ 每日次数上限 / 邀请过期时间（秒） |
+| 双修配置 | `xiuxian.xiuxian.fortwo.cult_reference` | 双修修为基准值 单次总量取它的 0.8 ~ 1.2 倍再乘 2 |
+| 双修配置 | `xiuxian.xiuxian.fortwo.rate` / `same_sex_rate` | 异性 / 同性双修成功率（0–100） |
 | 修仙境界设置 | `xiuxian.Realm.Realms` | 境界表 每项含 `name` 境界名称 `value` 突破所需修为 `success` 成功概率（0–100） `failed` 失败扣除修为 |
 | 修仙妖兽设置 | `xiuxian.beast.huntBeastCD` | 猎杀妖兽 CD（秒） |
 | 修仙妖兽设置 | `xiuxian.beast.beasts` | 妖兽表 每项含 `name` `power` 战力 `reward.cult` / `reward.ls` 成功奖励 `punishment.cult` 失败惩罚 |
@@ -137,6 +140,11 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 ::: warning 保存时的校验
 面板保存修仙配置前会检查三件事 任一不过就整次拒绝保存：`pills` 与 `arts` 的 `id` 是否重复（报「物品ID重复」） `sroot` 的灵根 `id` 是否重复（报「灵根ID重复」） `root_drop` 四档之和是否等于 100（报「灵根概率总和不等于100」）
 校验函数 `validateXiuxianConfig()` 在写文件**之前**调用 所以失败时不会留下写了一半的配置
+:::
+
+::: tip 双修的「每日上限」填 0 不会解除限制
+面板上的 `max_count` 说明写着「为0则无上限」 但源码只做了 `count >= max_count` 的判断
+填 0 之后当天第一次双修完 `count` 就是 1 再发直接命中 `1 >= 0` 想放开请把数字调大 详见[双修](/feature/xiuxian#双修)
 :::
 
 ## 伪造聊天

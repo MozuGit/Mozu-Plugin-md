@@ -50,6 +50,58 @@
    做法见 [部署与安全](/webui/security)
 :::
 
+### 修仙双修
+
+| 变化 | 说明 |
+| --- | --- |
+| 新增双修 | `发起双修` `接受双修` `同意双修` `双修列表` 四条指令 数值在 `xiuxian.yaml` 的 `fortwo`：冷却 600 秒 每日 3 次 邀请 180 秒过期 修为基准 100000 成功率 100% 同性 50% |
+| 带按钮 | 双修相关的回复都会附一组「发起双修 / 接受双修 / 双修列表 / 查询修仙者」按钮 帮助清单里也补了四条 |
+| 两个坑 | `max_count` 填 0 不等于无上限 失败按比例倒扣修为且没有 0 下限 详见[双修](/feature/xiuxian#双修) |
+
+### 修仙指令与正则
+
+- 帮助指令正则改成 `#?(魔族陌)?修仙(帮助|菜单)$` `修仙菜单` 与 `修仙帮助` 完全等价
+- `model/xiuxian/RegExp.js` 的大数组拆成 `generalPatterns` `itemPatterns` `interactionPatterns` `sectPatterns` `redemptionCodePatterns` 五组再拼回去 匹配行为不变 只是好读好改
+- @ 到机器人自己时按「没有 @」处理（`e.at` 等于 `bot.info.union_openid` 时传 `null`）
+
+### 群管
+
+| 变化 | 说明 |
+| --- | --- |
+| 新增 `#撤回` | 不带数量时撤回被引用的那条与指令本身 带数字时撤回之前最近 N 条 依赖 `apps/groupAdmin/message.js` 记下的消息 ID 只在 QQBot 适配器下可用 见[撤回消息](/feature/group-admin#撤回消息) |
+| 禁言与解禁分开提交 | `muteMember()` 先按 `op` 分成 `del` / `add` 两组 再各自按 20 条切批 修掉混合请求报错 |
+
+### QQBot 接口
+
+打开 `config.interface.enable` 后 `e` 与 `e.group` 上多了这些方法 详见 [QQBot 接口](/feature/qqbot-api)：
+
+```text
+e.getBotInfo()
+e.getUserInfo(user_id)
+e.generateUrl(data)
+e.group.getMemberList()
+e.group.getMemberInfo(openid)
+e.group.approve(openid, op, rejectMsg, addBlack)
+e.group.recallMsg(...message_id)
+```
+
+### 管理台
+
+- 新增 `web/src/api/http.js` 作为唯一请求出口 token、错误、401 都在这层处理 `main.js` 注册 401 回调后各页面不再自己判断
+- 新增 `useAuthGuard` `useMobile` `useSessionCache` `useVisibilityRefresh` 四个组合式函数 表格文案统一到 `constants/table.js`
+- `styles/settings.css` 改名成 `styles/page.css` 修仙子页与设置页共用一套页面骨架 窄屏自动收起侧边栏
+- 活跃分析图在手机上可以横向滑动并带滑动提示 另修掉配置页吞异常 首页错误提示参数错误 部分组件渲染异常几个问题
+
+### 配置
+
+`Config.js` 的 `dirCfgNames` 由手写数组换成 getter `config/` 下的目录改成自动扫描 新增一组配置不用再改代码
+
+::: tip 升级后建议
+1. 重启 Yunzai 让新的配置扫描与 `apps/groupAdmin/message.js` 生效
+2. 想用 `#撤回` 就先确认群管开关是开着的 关着时不会记录消息 ID
+3. 想玩双修 先看一眼 `fortwo` 的默认值 尤其是 `cult_reference` 与 `max_count`
+:::
+
 ## 如何查看自己正在运行的版本
 
 | 方式 | 说明 |

@@ -16,8 +16,9 @@ Mozu-Plugin/
 │   │   ├── makeMessage.js # 魔族陌:伪造聊天
 │   │   └── chosenOne.js   # 天选之人（随机禁言一个人，原 whois.js）
 │   ├── groupAdmin/
-│   │   ├── groupAdmin.js  # 魔族陌:官机群管（禁言 / 解禁 / 撤回 / 解除全部禁言）
-│   │   └── message.js     # 记录群消息 ID（给 #撤回 用 没有 rule 只有监听）
+│   │   ├── groupAdmin.js  # 魔族陌:官机群管（禁言 / 解禁 / 撤回 / 针对撤回 / 解除全部禁言）
+│   │   ├── message.js     # 记录群消息 ID（给 #撤回 用 没有 rule 只有监听）
+│   │   └── recallMessage.js # 针对撤回：名单内的成员一发消息就自动撤回
 │   ├── xiuxian/
 │   │   ├── backup.js      # 魔族陌:修仙备份（含定时备份 task）
 │   │   ├── help.js        # 魔族陌:修仙帮助
@@ -29,7 +30,7 @@ Mozu-Plugin/
 │   ├── config/default/    # 通用配置默认值（Redis / interface / openai）
 │   ├── example/default/   # 示例模块默认值（fayan / like / makeMessage / chosenOne）
 │   ├── groupAdmin/default/# 群管配置（setting.yaml：enable / priority）
-│   ├── panel/default/     # 管理台配置（login.yaml：地址、端口、密码、TOTP、trustProxy）
+│   ├── panel/default/     # 管理台配置（login.yaml：地址 端口 密码 TOTP trustProxy；auth.yaml：令牌有效期 限流阈值）
 │   └── xiuxian/default/   # 修仙数据 8 个 yaml
 ├── guoba/
 │   ├── schemas/           # 锅巴面板表单 schema，按面板分组拆文件（example.js 内含 4 个功能小节）
@@ -64,15 +65,18 @@ Mozu-Plugin/
 │           └── xiuxianText.js  # 指令文案与回复拼装
 ├── web/                   # 管理台前端（vite 的 root）
 │   ├── index.html         # 管理台 HTML 模板
-│   ├── public/            # 不参与打包的静态资源（字体 / Mo.png / favicon.ico）
-│   │   └── fonts/loli.ttf # 管理台可选字体 Loli（默认用系统字体）
+│   ├── public/            # 不参与打包的静态资源（Mo.png / favicon.ico）
 │   └── src/               # Vue3 管理台源码（App.vue / main.js / router / views）
 │       ├── api/http.js    # 统一请求层（带 token、401 回调、错误包装、data 解包）
-│       ├── composables/   # 组合式函数（指针高光、外观、断点、登录检查、列表缓存、回前台刷新）
+│       ├── composables/   # 组合式函数（外观、断点、登录检查、列表缓存、回前台刷新）
 │       ├── constants/table.js # 表格统一文案（空状态 / 取消排序）
-│       ├── styles/        # 全局样式（liquid-glass 玻璃拟态、appearance 外观、page 分区页骨架）
+│       ├── styles/        # 全局样式（liquid-glass 主题变量、appearance 动效、page 分区页骨架）
 │       └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
-├── scripts/backup.js      # 离线 Redis 备份 / 还原脚本
+├── scripts/
+│   ├── backup.js          # 离线 Redis 备份 / 还原（写入 .mzb 兼容旧 .json）
+│   ├── backupFiles.js     # 备份文件名清洗 / 列表 / 解析 / 裁剪
+│   ├── backup-tool.js     # 命令行工具：inspect / dump / pack / verify / convert
+│   └── mzb.js             # MZB 二进制格式编解码（CRC32 + XOR 混淆）
 ├── server/
 │   ├── index.js           # Express 入口（监听 0.0.0.0，端口取自 login.yaml）
 │   ├── router/            # /api 路由（index / auth / about / xiuxian）
@@ -96,9 +100,9 @@ Mozu-Plugin/
 | `web/index.html` | 管理台的 HTML 模板（Vite 的入口） 标题为「魔族陌 - MozuAdmin」 |
 | `vite.config.js` | 管理台构建配置：`root: 'web'` `outDir: '../server/static'` `emptyOutDir: true` |
 | `package.json` | 依赖清单 `version` 版本号 `imports` 别名 |
-| `web/public/` | 不参与打包的静态资源：`Mo.png` `favicon.ico` `fonts/loli.ttf` 由 `server/index.js` 另挂一个 `express.static` 对外提供（`vite.config.js` 里 `copyPublicDir: false` 构建不会复制它） |
+| `web/public/` | 不参与打包的静态资源：`Mo.png` `favicon.ico` 由 `server/index.js` 另挂一个 `express.static` 对外提供（`vite.config.js` 里 `copyPublicDir: false` 构建不会复制它） |
 | `.prettierrc` / `.prettierignore` | 代码格式化配置：无分号 单引号 `printWidth: 120` `arrowParens: "always"` `trailingComma: "none"` 提交前可跑 `npx prettier --write .` |
-| `LICENSE` / `README.md` | GPL-3.0-only 许可 项目说明 |
+| `LICENSE` / `README.md` | GPL-3.0-or-later 许可 项目说明 |
 
 ### 入口 index.js 做了什么
 
@@ -149,8 +153,9 @@ Mozu-Plugin/
 | `apps/example/like.js` | 定时点赞：只有 `task`（按 cron 给目标 QQ 点赞） 没有 `rule` |
 | `apps/example/makeMessage.js` | 伪造聊天 |
 | `apps/example/chosenOne.js` | 天选之人：随机抽一个群成员禁言几秒（插件名就叫「天选之人」 原文件名为 `whois.js`） |
-| `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#撤回` / `#解除全部禁言` / `#踢`（`#踢黑`） |
+| `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#撤回` / `#针对撤回`（`#取消针对撤回`）/ `#解除全部禁言` / `#踢`（`#踢黑`） |
 | `apps/groupAdmin/message.js` | 不是 `plugin` 子类 只在文件顶层挂一个 `Bot.on('message')`：开着群管时把每条 QQBot 群消息的 `msg_idx` 与 `message_id` 写进 Redis 给 `#撤回` 用 |
+| `apps/groupAdmin/recallMessage.js` | 同样不是 `plugin` 子类 只挂 `Bot.on('message')`：开着群管时检查发信人是否在本群 `recallSbMsg` 名单里 命中就立刻撤回这条消息 |
 
 ::: tip 怎么加新模块
 完整流程见 [新增功能模块](/develop/module)
@@ -162,7 +167,7 @@ Mozu-Plugin/
 | --- | --- |
 | `protocol.js` | 导出 `mqqapi`（生成 `mqqapi://aio/inlinecmd` 点击指令文本） `laTex`（彩色文本） `qagent`（@ 某人） `forceSharp` 开启时会给按钮与帮助文本里的指令加 `/` 前缀（云崽会把 `/` 自动转换成 `#`） |
 | `Redis.js` | 用 `config/config/*/Redis.yaml` 里的 host / port / database 等参数创建 ioredis 实例并默认导出 并挂了一个 `error` 事件监听 把连接错误打成 `[Mozu-Plugin][Redis] <原因>` |
-| `panelAuth.js` | 管理台登录令牌的唯一出处：`TOKEN_TTL`（7 天） `MAX_PASSWORD_ATTEMPTS`（10） `MAX_CODE_ATTEMPTS`（5） `tokenKey()`（Redis 键 `Mozu:panel:token:<token>`） `getBearerToken()` `isTokenValid()` `revokeToken()` |
+| `panelAuth.js` | 管理台登录令牌与限流阈值的唯一出处：`TOKEN_TTL` `MAX_PASSWORD_ATTEMPTS` `MAX_CODE_ATTEMPTS` 都从 `config/panel/config/auth.yaml` 的 `token_ttl` / `max_password_attempts` / `max_code_attempts` 读取（默认 7 天 / 10 / 5） 另有 `tokenKey()`（Redis 键 `Mozu:panel:token:<token>`） `getBearerToken()` `isTokenValid()` `revokeToken()` |
 | `TwoFactorAuth.js` | 基于 speakeasy 的 TOTP：`generateSecret()` 生成密钥与 otpauth 链接 `verifyToken()` 校验验证码 |
 
 ## model/ —— 业务逻辑
@@ -172,12 +177,12 @@ Mozu-Plugin/
 | `Config/Config.js` | 配置中心 启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录 并用 chokidar 监听改动 目录列表由 `dirCfgNames` **自动扫描**得出（`config/` 下凡是带 `default/` 或 `config/` 的子目录都算 按名字排序 跳过 `.` 开头的目录） 可用 `Config.example.fayan` `Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml |
 | `Config/YamlReader.js` | 基于 `yaml` 包的读写封装 提供 `get / set / delete / addIn / jsonData` |
 | `Config/Version.js` | 导出 `Plugin_Path` `Plugin_Name` `Plugin_Version` `Plugin_pkg` |
-| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST/DELETE /v2/…` 这组请求（机器人详情 用户信息 分享链接 群信息 机器人状态 群成员列表/信息 入群申请 入群审批 撤回消息 禁言列表 禁言 踢人）封装成方法 `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** 群成员列表翻页之间会自己等 1 秒 撤回按 10 条一批并对 429 重试 |
+| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST/DELETE /v2/…` 这组请求（机器人详情 用户信息 分享链接 群信息 机器人状态 群成员列表/信息 入群申请 入群审批 撤回消息 禁言列表 禁言 踢人）封装成方法 `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** 群成员列表翻页之间会自己等 1 秒 撤回按 10 条一批 批间只歇 10 毫秒且请求不等待响应 |
 | `groupAdmin/common.js` | `checkPermission(e, permission, role, isReply)`：同时校验操作者（主人 / 群主 / 群管）与机器人（是否群管理）权限 失败时直接回复原因 |
 | `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表 `muteMembers(members)` 批量禁言（`time` 为 0 即解禁） `kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组 也可传 `{ member_openid }` 对象数组 内部会先取出 openid） `recallMsg(...ids)` 批量撤回 |
 | `ai/openai.js` | `aiAuditText()`：把用户文本丢给 OpenAI 兼容接口判断是否违规 |
 | `xiuxian/xiuxian.js` | 修仙核心：境界突破 修炼开采 闭关 切磋 双修 妖兽 秘境 储物袋 宗门 排行榜等 |
-| `xiuxian/tools/xiuxianText.js` | 指令文案层 按 `commandHandlers` 与 `prefixHandlers` 分发并拼装 Markdown |
+| `xiuxian/tools/xiuxianText.js` | 指令文案层 按 `commandHandlers` 与 `prefixHandlers` 分发并拼装 Markdown 由 `model/xiuxian/index.js` 统一 re-export 外部只从 `index.js` 引入 |
 | `xiuxian/button.js` | 拼装各种按钮组 |
 | `xiuxian/help.js` / `RegExp.js` | 指令清单与指令正则 |
 
@@ -202,7 +207,7 @@ Mozu-Plugin/
 | `config/config/default/` | `Redis.yaml` `interface.yaml` `openai.yaml` |
 | `config/example/default/` | `fayan.yaml` `like.yaml` `makeMessage.yaml` `chosenOne.yaml`（原 `whois.yaml`） |
 | `config/groupAdmin/default/` | `setting.yaml`：群管 `enable` `priority`（面板分组「官机群管」） |
-| `config/panel/default/` | `login.yaml`：管理台 `host` `port` `password` `totp` `trustProxy` |
+| `config/panel/default/` | `login.yaml`：管理台 `host` `port` `password` `totp` `trustProxy` `auth.yaml`：令牌有效期与限流阈值 |
 | `config/xiuxian/default/` | 修仙 8 个数据文件 详见 [修仙数据扩展](/develop/xiuxian-data) |
 
 ::: warning 不要直接改 default
@@ -223,9 +228,17 @@ Mozu-Plugin/
 
 ## scripts/ —— 离线脚本
 
-`scripts/backup.js` 是通用的 Redis 备份 / 还原工具 **只认 `Mozu:` 前缀的键**：`backupKeys(pattern, file)` 用 `scanStream` 遍历匹配的键 按 string / hash / list / set / zset 分别取值 写出一个 JSON 数组文件（pattern 不以 `Mozu:` 开头会告警并返回 `null` 扫描到的非 `Mozu:` 键也会被过滤掉）
+`scripts/backup.js` 是通用的 Redis 备份 / 还原工具 **只认 `Mozu:` 前缀的键**：`backupKeys(pattern, file)` 用 `scanStream` 遍历匹配的键 按 string / hash / list / set / zset 分别取值 写成 `.mzb` 二进制（pattern 不以 `Mozu:` 开头会告警并返回 `null` 扫描到的非 `Mozu:` 键也会被过滤掉）
 `restoreKeys(file, options)` 反向写回 `pattern` 默认是 `Mozu:*` 非法 pattern 与备份文件里带非 `Mozu:` 前缀的 key 都会被拒绝 开启 `purge` 时清理的是「匹配 pattern 带 `Mozu:` 前缀 又不在备份里」的键——**云崽自身的 Redis 键不会被删**
+读文件时先看魔数 是 `MOZUBK` 就走 MZB 解码 否则按旧版 JSON 数组解析 所以旧备份仍能直接还原
 修仙备份模块就是调它来处理 `Mozu:xiuxian:*` 的 还原时显式传 `{ purge: true, pattern: 'Mozu:xiuxian:*' }`
+
+| 文件 | 说明 |
+| --- | --- |
+| `scripts/backup.js` | Redis 键与 `.mzb` / 旧版 `.json` 之间的转换 只导出 `backupKeys` / `restoreKeys` |
+| `scripts/backupFiles.js` | `safeBackupName()` 清洗文件名 `listBackupFiles()` 列目录 `resolveBackupFile()` 解析文件名 `pruneBackupFiles()` 按修改时间保留最近 N 个 |
+| `scripts/mzb.js` | MZB v1 格式：24 字节头 `MOZUBK` + varuint 记录 + 16 字节尾（CRC32 记录数 `MZEND`） xorshift32 密钥流做 XOR 混淆 只依赖 `node:fs` / `node:stream` / `node:crypto` |
+| `scripts/backup-tool.js` | 不连 Redis 的命令行工具 支持 `inspect` / `dump` / `pack` / `verify` / `convert` 用 `pnpm backup:tool` 调用 说明见[更新与卸载](/guide/update#备份文件工具) |
 
 ## server/ —— Express 后端
 
@@ -264,10 +277,10 @@ Mozu-Plugin/
 | `web/src/constants/table.js` | `createTableLocale()`：统一表格空状态与「取消排序」文案 |
 | `web/src/styles/page.css` | 分区页通用骨架与移动端样式（原 `settings.css`） |
 
-外观偏好由 `web/src/composables/useAppearance.js` 统一管理 存在 `localStorage` 的 `mozu:panel:appearance:v1` 通过 CSS 变量作用到 `web/src/styles/appearance.css`
-这两处都不经过后端
+外观偏好由 `web/src/composables/useAppearance.js` 统一管理 存在 `localStorage` 的 `mozu:panel:appearance:v1`
+主题变量写进 `liquid-glass.css` 的 `--lg-*` 动效强弱由 `appearance.css` 里的 `data-motion` 规则控制 这两处都不经过后端
 
 路由守卫除了「无 token 跳登录页」 还会把**已登录却访问 `/login`** 的用户直接送到 `/xiuxian`——早期版本这里回跳来源路径 从根路径进来时会来回弹 形成重定向循环
-token 过期不再由每个页面各自判断：`main.js` 给 `http.js` 注册了 401 回调 统一清 token、提示并回登录页
+token 过期不再由每个页面各自判断：`main.js` 给 `http.js` 注册了 401 回调 统一清 token 提示并回登录页
 
 改完前端需要重新执行 `pnpm build` 产物会覆盖 `server/static` 刷新页面即可看到效果

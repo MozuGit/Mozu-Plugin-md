@@ -13,6 +13,63 @@
 `model/Config/Version.js` 读取它并暴露为 `Version.Plugin_Version` 启动日志 管理台「关于」页用的都是同一个值
 所以升级后只要 `package.json` 变了 版本号就会跟着变
 
+## 1.3.0 发布后合入的改动（2026-12）
+
+版本号仍是 `1.3.0` 但 `main` 分支又合入了一批改动 备份格式 管理台外观与群管都有变化
+升级做法没变：拉代码 重装依赖 重启 旧的 `.json` 备份不用转换
+
+### 备份改为 .mzb 二进制
+
+| 变化 | 说明 |
+| --- | --- |
+| 新格式 | 备份从 JSON 数组改成 MZB v1 二进制（24 字节 `MOZUBK` 头 + 记录 + CRC32 尾） 默认文件名 `<年-月-日_时-分>.mzb` |
+| XOR 混淆 | payload 用 6 字节随机 nonce 生成的密钥流做 XOR **只防止 `strings` 与文本编辑器直接读懂 不是加密** 拿到文件就能用 `pnpm backup:tool dump` 解出明文 |
+| 旧备份兼容 | `restoreKeys()` 先看文件头 旧版 `.json` 仍能列出并直接还原 文件名可以带后缀也可以不带 同名时优先 `.mzb` |
+| 保留策略 | `maxBackupFile` 改成按文件修改时间保留最近 N 个（旧版 `.json` 也计入） 备份清单同样只列最近 N 个 |
+| 忽略范围 | `.gitignore` 的备份忽略范围从 `/backup/xiuxian/*` 扩大成 `/backup/*` |
+| 新增工具 | 新增 `scripts/mzb.js` `scripts/backupFiles.js` `scripts/backup-tool.js` 与 `pnpm backup:tool` 脚本 支持 `inspect` / `dump` / `pack` / `verify` / `convert` 见[备份文件工具](/guide/update#备份文件工具) |
+
+### 管理台
+
+| 变化 | 说明 |
+| --- | --- |
+| 令牌与限流可配 | 新增 `config/panel/default/auth.yaml`：`token_ttl`（默认 `604800` 秒 `-1` 永不过期） `max_password_attempts`（默认 10） `max_code_attempts`（默认 5） 锅巴面板「魔族陌面版」分组多了「面版登录令牌」三个字段 **改后需重启** |
+| 保存不再清掉 TOTP | 锅巴保存配置时如果表单没带 `totp.enabled` / `totp.secret` 会沿用当前值 此前会被清空 导致两步验证被意外关闭 |
+| 外观重构 | 外观从「琉璃拟态」换成**平面配色** 三套主题：启明（浅色蓝橙）/ 星穹（浅色紫 默认）/ 霓幻（深色荧光） 强调色默认跟随主题 背景 玻璃质感 字体三个选项被移除 圆角与动效保留 |
+| 外观偏好迁移 | `localStorage` 键仍是 `mozu:panel:appearance:v1` 但 `version` 升到 5 旧偏好读取时重置成「星穹 + 跟随主题」 圆角与动效保留 |
+| 页面切换动画 | 顶级页面加滑入动画 兑换码 / 玩家 / 宗门 / 备份页统一交叉淡入 修掉切换时的抖动与内容区空白 |
+| 登录页窄屏适配 | 移动端登录页改为上下布局 修掉横向溢出 |
+| 关于页统一 | 关于页头部与其他顶级页面统一 加了标题与一行说明 |
+| 修仙配置页改版 | 配置按「分组 → 配置行」铺开 数组 / 对象子表单点「编辑」进弹窗增删改 顶部有刷新与更新时间 底部常驻保存条显示「配置已同步 / 有未保存的修改」 |
+
+### 群管
+
+| 变化 | 说明 |
+| --- | --- |
+| 新增 `#针对撤回` | `#针对撤回 @某人` 把成员加入本群名单 之后他发的每条消息都会被自动撤回 `#取消针对撤回 @某人` 把成员移出名单 |
+| 名单存储 | Redis set `Mozu:groupAdmin:<群号>:recallSbMsg` 没有过期时间 也没有「清空名单」命令 只能逐个取消 |
+| 撤回节奏 | `QQBotApi.recallMsg()` 改成 10 条一批 批间只歇 10 毫秒 并且请求发出后不等待响应 所以撤回很快返回 失败既不在回复里体现 也不一定写日志 |
+
+### 命名与默认值
+
+| 变化 | 说明 |
+| --- | --- |
+| 接口开关改名 | 配置注释与锅巴面板从「测试接口开关」改成「调试接口开关」 说明文字改成「添加一些API接口 方便开发者调试和测试」 模块描述改成「魔族陌:调试接口」 功能不变 |
+| 群管开关改名 | `groupAdmin/default/setting.yaml` 的注释与锅巴面板标签都改成「启用官机群管」 |
+| OpenAI 默认模型 | 由 `deepseek-v4-flash` 改成 `deepseek-flash` 自己填过模型名的不受影响 |
+
+### 代码与仓库
+
+- `model/xiuxian/index.js` 统一 re-export `xiuxianText` 外部改成 `import { RegExp, xiuxianText } from '../../model/xiuxian/index.js'`
+- 新增 `apps/groupAdmin/recallMessage.js`（针对撤回的消息监听） 删除 `web/src/composables/useGlassPointer.js`（指针高光随琉璃拟态一起移除）
+- 换行统一为 LF `.vscode/settings.json` 开启保存时自动格式化 `.prettierignore` 忽略 `pnpm-lock.yaml` 与 `pnpm-workspace.yaml`
+
+::: tip 这一轮升级最需要注意的三件事
+1. 备份文件变成 `.mzb` 二进制 想看内容或转回 JSON 用 `pnpm backup:tool dump`
+2. 旧的 `.json` 备份**不用转换**也能直接还原 别把它删了
+3. 管理台外观会被重置成「星穹 + 跟随主题」 想换回来去 **设置 → 外观** 重新选
+:::
+
 ## 1.3.0 的主要变化
 
 版本号仍是 `1.3.0` 但发布后又合入了一批修复 重心在内置管理台的安全性上
@@ -21,7 +78,7 @@
 
 | 变化 | 说明 |
 | --- | --- |
-| 登录态改为 7 天过期 | token 从「Redis 集合 `Mozu:panel:token` 没有 TTL」改成独立键 `Mozu:panel:token:<token>`（写入时带 `EX` `TOKEN_TTL` 为 7 天） **插件启动时会 `DEL` 掉旧的集合键 所以升级后所有浏览器都要重新登录** |
+| 登录态改为 7 天过期 | token 从「Redis 集合 `Mozu:panel:token` 没有 TTL」改成独立键 `Mozu:panel:token:<token>`（写入时带 `EX` `TOKEN_TTL` 默认 7 天 现在由 `config/panel/config/auth.yaml` 的 `token_ttl` 决定） **插件启动时会 `DEL` 掉旧的集合键 所以升级后所有浏览器都要重新登录** |
 | 登录限流按 IP 记账 | 密码错误计数键由全局的 `Mozu:panel:password:error` 改为 `Mozu:panel:password:error:<IP>` 验证码尝试次数记在 `Mozu:panel:code:<IP>:count` 刷某一个 IP 不会再连累其他访客 |
 | 新增 `trustProxy` | `config/panel/default/login.yaml` 新增 `trustProxy`（默认 `false`） 客户端 IP 改由 Express 的 `req.ip` 决定 不再无条件信任 `x-forwarded-for` **挂了 nginx / CDN 的必须按实际层数设为 `1` 或 `2`** 否则限流会把所有访客当成同一个 IP 默认值不会替你判断 请手动确认 只有把它删空或填成识别不了的值时 插件才会在启动 以及首次遇到反代请求时各警告一次 |
 | 重置密码需要动态码 | 启用两步验证后 「忘记密码」流程除短信式验证码外还要填 TOTP 动态码 缺码时前端会展开输入框 |
@@ -38,7 +95,7 @@
 ### 其它
 
 - **备份文件名的时间戳格式由 `2026-01-01_08:00` 变成 `2026-01-01_08-00`**（冒号在 Windows 文件名里非法）
-  自定义文件名会经过 `safeBackupName()` 清洗 `scripts/backup.js` 也会自动创建备份目录
+  自定义文件名会经过 `scripts/backupFiles.js` 的 `safeBackupName()` 清洗 `scripts/backup.js` 也会自动创建备份目录
   有依赖旧命名格式的脚本需要同步改
 - 定时点赞的「点赞目标」选择器由群选择器换成好友选择器（`GSelectFriend`）
 - 伪造复读现在会先把 `whiteQQList` 里的成员从随机池里剔除 池子被剔空时指令直接返回
@@ -87,7 +144,7 @@ e.group.recallMsg(...message_id)
 
 ### 管理台
 
-- 新增 `web/src/api/http.js` 作为唯一请求出口 token、错误、401 都在这层处理 `main.js` 注册 401 回调后各页面不再自己判断
+- 新增 `web/src/api/http.js` 作为唯一请求出口 token 错误 401 都在这层处理 `main.js` 注册 401 回调后各页面不再自己判断
 - 新增 `useAuthGuard` `useMobile` `useSessionCache` `useVisibilityRefresh` 四个组合式函数 表格文案统一到 `constants/table.js`
 - `styles/settings.css` 改名成 `styles/page.css` 修仙子页与设置页共用一套页面骨架 窄屏自动收起侧边栏
 - 活跃分析图在手机上可以横向滑动并带滑动提示 另修掉配置页吞异常 首页错误提示参数错误 部分组件渲染异常几个问题
@@ -127,7 +184,7 @@ e.group.recallMsg(...message_id)
 ## 升级前的准备
 
 - 备份配置：复制一份 `config/` 目录（尤其是 `config/xiuxian/config/` 那里是修仙的实际数据）
-- 备份玩家数据：管理台「修仙备份」页或群内备份指令会把 `Mozu:xiuxian:*` 导出成 JSON 升级前跑一次更放心
+- 备份玩家数据：管理台「修仙备份」页或群内备份指令会把 `Mozu:xiuxian:*` 导出成 `.mzb`（旧版为 `.json`） 升级前跑一次更放心
 - 记下当前版本号 方便升级出问题时回退对比
 - 抄一份 `config/panel/config/login.yaml` 的 `host` / `port` / `password` 并记下是否启用了两步验证
   升级后旧登录态会失效 配置不对就进不去管理台

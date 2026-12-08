@@ -48,14 +48,15 @@ try {
 | --- | --- |
 | 密码 | 前端先做一次 SHA-256 再提交 服务端既接受 SHA-256 十六进制串 也接受明文 比对对象是 `config/panel/config/login.yaml` 的 `password` |
 | 密码为空 | 直接返回「未设置密码」 无法登录 请先设一个 |
-| 连续输错 | 同一个 IP 的错误计数达到 10 次后提示「密码连续错误 请60秒后重试」（计数键 `Mozu:panel:password:error:<IP>` 从首次失败起 60 秒过期） |
+| 连续输错 | 同一个 IP 的错误计数达到 `panel.auth.max_password_attempts`（默认 10 次）后提示「密码连续错误 请60秒后重试」（计数键 `Mozu:panel:password:error:<IP>` 从首次失败起 60 秒过期） |
 | 两步验证 | `totp.enabled` 为 `true` 时 密码正确还不够 必须再填一次 6 位动态码（`lib/TwoFactorAuth.js` 用 `speakeasy` 校验 容错窗口 1） 只填密码会收到「TOTP 验证码错误」 |
-| 忘记密码 | 登录页「忘记密码」→ 获取验证码（8 位数字 打印在机器人日志里 5 分钟有效 同 IP 未过期时不能重复获取）→ 用验证码 + 新密码重置 累计尝试超过 5 次要重新获取 **启用了两步验证时还要一起填动态码** 缺码时服务端返回 `needTotp` 页面会展开动态码输入框 |
-| 登录态 | 登录成功返回一串随机的 32 字节 token 浏览器存在 `localStorage` 服务端以 Redis 键 `Mozu:panel:token:<token>` 保存 **有效期 7 天**（`lib/panelAuth.js` 的 `TOKEN_TTL`） |
+| 忘记密码 | 登录页「忘记密码」→ 获取验证码（8 位数字 打印在机器人日志里 5 分钟有效 同 IP 未过期时不能重复获取）→ 用验证码 + 新密码重置 累计尝试超过 `panel.auth.max_code_attempts`（默认 5 次）要重新获取 **启用了两步验证时还要一起填动态码** 缺码时服务端返回 `needTotp` 页面会展开动态码输入框 |
+| 登录态 | 登录成功返回一串随机的 32 字节 token 浏览器存在 `localStorage` 服务端以 Redis 键 `Mozu:panel:token:<token>` 保存 **有效期由 `config/panel/config/auth.yaml` 的 `token_ttl` 决定**（默认 7 天 `-1` 表示永不过期） |
 | 退出 | 到 **设置 → 安全 → 退出登录** 调 `/api/login?action=exit` 删掉该 token 键 无论 token 是否还有效都返回成功 |
 
 如果想连动态码一起省掉 就到 **设置 → 安全** 启用或关闭两步验证
 验证器丢了可以用锅巴面板的「强制关闭TOTP」按钮
+登录页在手机上会改成上下布局（品牌区在上 表单在下） 2026-12 修掉了窄屏横向溢出的问题
 
 ## 页面清单
 
@@ -74,7 +75,7 @@ try {
 | `/xiuxian/backup` | `xiuxianBackup` | `xiuxian/backup.vue` | 修仙备份：备份 还原 删除 |
 | `/index` | `index` | `index.vue` | 占位页（只有一句「插件主页」） 实际会被弹回 `/xiuxian` |
 | `/settings` | — | `settings.vue` | 设置外壳 进入后自动跳到 `/settings/appearance` |
-| `/settings/appearance` | `settingsAppearance` | `settings/appearance.vue` | 外观：主题 强调色 背景 字体 圆角 质感 动效 |
+| `/settings/appearance` | `settingsAppearance` | `settings/appearance.vue` | 外观：主题 强调色 圆角 动效 |
 | `/settings/security` | `settingsSecurity` | `settings/security.vue` | 安全：修改密码 退出登录 双重验证（TOTP） |
 | `/about` | `about` | `about.vue` | 关于：版本 作者 链接 联系方式 |
 
@@ -103,7 +104,10 @@ try {
 
 ### 修仙配置（`/xiuxian/config`）
 
-- 页面直接复用锅巴面板的 schema（`guoba/schemas/xiuxian.js`）渲染表单：分组标题 分隔线 子表单 数组项的增删改都在这里完成 字段与含义见 [锅巴面板配置](/config/guoba)
+- 页面直接复用锅巴面板的 schema（`guoba/schemas/xiuxian.js`）按「分组 → 配置行」渲染 字段与含义见 [锅巴面板配置](/config/guoba)
+- 数组与对象类的子表单不铺在主页面 点行上的「编辑」在弹窗里增删改 弹窗里会显示「已配置 N 项」与每项的摘要
+- 顶部显示「更新于 HH:mm:ss」与刷新按钮 底部保存条标明「配置已同步」或「有未保存的修改」
+- cron 类字段旁边有「选择」预设下拉 群号类字段用群选择器填写
 - 保存后逐项写入 `config/xiuxian/config/*.yaml`
  保存前会校验丹药/功法 `id` 是否重复 灵根概率之和是否为 100
 - 「确认重置」按钮把 `config/xiuxian/default/` 整个覆盖到 `config/xiuxian/config/` **不可撤销**
@@ -130,25 +134,26 @@ try {
 
 ### 修仙备份（`/xiuxian/backup`）
 
-- 列出 `backup/xiuxian/` 下的 `.json` 备份文件
-- 「手动备份」可自定义文件名（留空则用时间戳生成） 还原（二次确认） 删除 批量删除
+- 列出 `backup/xiuxian/` 下的 `.mzb` 备份文件 旧版 `.json` 也会一起列出
+- 「手动备份」可自定义文件名（留空则用时间戳生成） 新文件一律保存为 `.mzb` 二进制 还支持还原（二次确认） 删除 批量删除
 - 还原走的是全量恢复：备份里没有的 `Mozu:xiuxian:*` 键会被清除 操作前请确认
- 备份文件的位置与敏感性见 [部署与安全](/webui/security)
+ 旧版 `.json` 不用转换也能直接还原 备份文件的位置与敏感性见 [部署与安全](/webui/security)
 
 ### 设置·外观（`/settings/appearance`）
 
 全是纯前端偏好 **保存在浏览器 `localStorage`（键 `mozu:panel:appearance:v1`）** 不影响机器人 换浏览器或清缓存就会回到默认
-改完立即生效 页面底部有「恢复默认」
+改完立即生效 页面右上角有「恢复默认」
 
 | 分组 | 可选项 |
 | --- | --- |
-| 主题 | 极光（默认）/ 薄荷 / 落日 / 海岸 / 樱花 |
-| 强调色 | 紫罗兰（默认）/ 海蓝 / 青碧 / 翡翠 / 琥珀 / 樱花 / 绯红 |
-| 背景 | 极光（流动光晕）/ 渐变 / 纯色 |
-| 界面字体 | 系统（默认）/ Loli |
+| 主题 | 启明（浅色蓝橙）/ 星穹（浅色紫 默认）/ 霓幻（深色荧光） |
+| 强调色 | 跟随主题（默认）/ 紫罗兰 / 海蓝 / 青碧 / 翡翠 / 琥珀 / 樱花 / 绯红 |
 | 界面圆角 | 紧凑 / 默认 / 圆润 |
-| 玻璃质感 | 通透 / 柔雾 / 实色 |
 | 界面动效 | 完整 / 减弱 / 关闭 |
+
+- 切换主题会把强调色重置为「跟随主题」
+- 霓幻主题会同时把 `html[data-mode]` 置为 `dark` 浏览器滚动条与表单控件也跟着变深
+- 旧版本存下的外观偏好（`version` 不是 5）读取时会被重置成「星穹 + 跟随主题」 圆角与动效保留
 
 ### 设置·安全（`/settings/security`）
 
@@ -190,31 +195,25 @@ try {
 所以页面代码里看不到零散的 401 判断 自己写新页面时也**不要**再抄一遍 直接用 `request()` / `requestRaw()` 就行
 :::
 
-## 界面：琉璃拟态（Liquid Glass）
+## 界面：平面配色主题
 
-管理台整体换了一套皮肤 **常驻 没有开关**
-样式集中在 `web/src/styles/liquid-glass.css` 指针高光由 `web/src/composables/useGlassPointer.js` 提供 都在 `web/src/main.js` 里一次性引入
+管理台现在是一套**平面配色**皮肤 **常驻 没有单独的开关**
+三套主题切换的是一组 `--lg-*` CSS 变量 代码集中在 `web/src/styles/liquid-glass.css`（文件名沿用历史名字 内容早已换成平面样式） 偏好由 `web/src/composables/useAppearance.js` 管理 都在 `web/src/main.js` 里一次性引入
 页面骨架（大标题 一行说明 胶囊导航 分区卡片 表格空状态）则统一在 `web/src/styles/page.css` 里 修仙几个子页与设置页现在共用同一套结构
 
 直接能看到的：
 
-- **背景**：从原来的黄→紫实色渐变换成「极光」层——五团径向渐变 + 细网格 + 三个缓慢漂移的光斑
-- **玻璃面板**：卡片 侧边栏 弹窗 下拉框都改成半透明白 + 背景模糊 分普通 厚 薄三档
-- **指针高光**：鼠标移到卡片或弹窗上会有一团白光跟着走
- 触屏设备自动跳过
-- **字体**：默认用**系统字体**（`-apple-system` / `Segoe UI` / `PingFang SC` 等）
- 想用插件自带的 Loli 体 去「设置 → 外观」里选
-- **组件统一重绘**：表格 输入框 按钮 标签 滚动条等都跟着换色
+- **主题**：启明（白底 蓝橙）/ 星穹（浅紫 默认）/ 霓幻（深色荧光） 切换时背景 卡片 文字 边框 阴影整套换掉
+- **强调色**：默认跟随主题主色 也可以单独选 7 种颜色 只覆盖按钮 链接与高亮状态
+- **平面卡片**：纯色背景 + 1px 细边框 + 轻阴影 没有背景模糊与指针高光（`--lg-blur` 全为 0）
+- **圆角**：紧凑 / 默认 / 圆润三档 统一作用到卡片 弹窗与控件
+- **动效**：完整 / 减弱 / 关闭 页面切换与卡片悬浮都受它控制
+- **字体**：固定用**系统字体**（`-apple-system` / `Segoe UI` / `PingFang SC` 等） 2026-12 起不再提供可切换的 Loli 字体
 
-要改配色 动 `liquid-glass.css` 里 `:root` 下的 `--lg-*` 变量即可 例如 `--lg-brand`（主色） `--lg-radius`（圆角） `--lg-blur`（模糊半径）
+要改配色 动 `liquid-glass.css` 里 `:root` 下的 `--lg-*` 变量即可 例如 `--lg-brand`（主色） `--lg-radius`（圆角） `--lg-surface`（卡片底色）
+主题切换与深色模式由 `useAppearance.js` 写入 `data-theme` / `data-mode` 再把对应变量挂到 `documentElement` 上
 
-它会跟着系统设置自动降级 不需要手动处理：开了「减少透明效果」就换成不透明面板 开了「减少动态效果」就关掉动画 浏览器不支持 `backdrop-filter` 时回落成纯色 窄屏会减小模糊并关掉指针高光
-
-::: tip Loli 体是可选的 用了才会有 10 MB 流量
-`web/public/fonts/loli.ttf` 约 **10.8 MB** 只有在外观里选了 Loli 才会被浏览器加载
-它由 Express 以默认缓存头（`maxAge: 0`）直接提供 也没开 gzip 所以**第一次**切成 Loli 时会明显卡一下 之后走缓存就正常了
-默认的系统字体不产生这笔开销
-:::
+它会跟着系统设置自动降级 不需要手动处理：系统开了「减少动态效果」时动画自动收敛 窄屏会收起侧边栏并压缩间距
 
 ## 静态资源与源码
 
@@ -229,13 +228,12 @@ app.use(express.static(path.join(__dirname, '..', 'web', 'public')))
 
 | 资源 | 浏览器地址 | 实际文件 |
 | --- | --- | --- |
-| 字体 | `http://<主机>:11451/fonts/loli.ttf` | `<插件>/web/public/fonts/loli.ttf` |
 | 图标 | `http://<主机>:11451/Mo.png` | `<插件>/web/public/Mo.png` |
 | favicon | `http://<主机>:11451/favicon.ico` | `<插件>/web/public/favicon.ico` |
 
 ::: danger 别再只拷 `server/` 目录
 `vite.config.js` 设了 `copyPublicDir: false` 构建时**不会**把 `web/public/` 复制进 `server/static`
-所以 `server/static` 不是自包含的：只拷 `server/` 能正常启动 但字体 图标 favicon 全部 404（`express.static` 不校验目录是否存在 只会静默 404） 表现为页面掉回系统字体 logo 变破图 标签页没图标
+所以 `server/static` 不是自包含的：只拷 `server/` 能正常启动 但图标 favicon 全部 404（`express.static` 不校验目录是否存在 只会静默 404） 表现为 logo 变破图 标签页没图标
 
 部署或打包时请把 `web/public/` 一起带上
 2026-11 之前这些文件放在插件根目录的 `public/` 已随前端整体迁入 `web/`
@@ -247,17 +245,18 @@ app.use(express.static(path.join(__dirname, '..', 'web', 'public')))
 | --- | --- |
 | `web/` | 前端根目录（Vite 的 `root`） `web/index.html` 是入口模板 |
 | `web/src/` | 前端源码（改这里） |
-| `web/src/styles/liquid-glass.css` | 全局主题样式（玻璃拟态 + Ant Design 重绘） |
+| `web/src/styles/liquid-glass.css` | 全局主题变量与 Ant Design 重绘（三套平面配色） |
+| `web/src/styles/appearance.css` | 动效强度：减弱 / 关闭 |
 | `web/src/styles/page.css` | 分区页通用骨架与移动端样式（原 `settings.css` 改名而来） |
 | `web/src/api/http.js` | 唯一的请求出口：带 token 解包 `data` 处理 401 抛 `ApiError` |
-| `web/src/composables/useGlassPointer.js` | 指针跟随高光的组合式函数 |
+| `web/src/composables/useAppearance.js` | 外观偏好：主题 强调色 圆角 动效 写入 `localStorage` |
 | `web/src/composables/useMobile.js` | 768px 断点的响应式判断 窄屏时外壳自动收起侧边栏 |
 | `web/src/composables/useAuthGuard.js` | 页面级登录检查：没 token 就提示「请先登录」并跳 `/login` |
 | `web/src/composables/useSessionCache.js` | `sessionStorage` 列表缓存（默认 5 分钟） 减少来回切页时的重复请求 |
 | `web/src/composables/useVisibilityRefresh.js` | 标签页重新可见时再拉一次数据 |
 | `web/src/constants/table.js` | 表格统一文案：`createTableLocale()` 管空状态与「取消排序」 |
 | `server/static/` | 构建产物（浏览器实际加载的文件） |
-| `web/public/` | 不参与打包的静态资源：字体 `Mo.png` `favicon.ico` |
+| `web/public/` | 不参与打包的静态资源：图标 `Mo.png` `favicon.ico` |
 | `vite.config.js` | 构建配置：`root: 'web'` `outDir: '../server/static'` `copyPublicDir: false` 输出文件名统一走 `assets/index.*` |
 | `package.json` 的 `scripts.build` | `vite build` |
 

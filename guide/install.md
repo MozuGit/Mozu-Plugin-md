@@ -46,11 +46,11 @@ pnpm install
 首次启动时插件会自动把 `config/*/default/*.yaml` 复制一份到 `config/*/config/*.yaml` 后者才是你实际生效的配置
 
 ::: warning 别删 `web/public/` 目录
-管理台前端整体在 `web/` 下 `web/public/` 里放着可选字体（`fonts/loli.ttf` 约 10.8 MB） `Mo.png` 与 `favicon.ico`
-构建配置里 `copyPublicDir: false` 这些文件**不会**被复制进 `server/static` 而是由 Express 另挂一个 `express.static` 直接对外提供
-默认字体是系统的 只有在外观里选了 Loli 才会去加载那个字体文件
+管理台前端整体在 `web/` 下 `web/public/` 里放着 `Mo.png` 与 `favicon.ico`
+构建配置里 `copyPublicDir: false` 这两个文件**不会**被复制进 `server/static` 而是由 Express 另挂一个 `express.static` 直接对外提供
+管理台字体固定跟随系统 2026-12 起不再随仓库提供 Loli 字体文件（原来的 `web/public/fonts/loli.ttf` 约 10.8 MB 已移除）
 
-也就是说 `server/static` 不是自包含的：**打包 迁移或做 Docker 镜像时只拷 `server/` 管理台能打开但 logo 破图 字体掉回系统字体 favicon 404**（`express.static` 不校验目录存在 只会静默 404 所以不会报错）
+也就是说 `server/static` 不是自包含的：**打包 迁移或做 Docker 镜像时只拷 `server/` 管理台能打开但 logo 破图 favicon 404**（`express.static` 不校验目录存在 只会静默 404 所以不会报错）
 把 `web/` 与 `server/` 一起带上即可
 :::
 
@@ -124,13 +124,13 @@ git pull
 | GitCode | `https://gitcode.com/MozuGit/Mozu-Plugin` | <https://gitcode.com/MozuGit/Mozu-Plugin> |
 
 ::: danger 别用「删掉重装」来换源
-配置文件 `config/*/config/*.yaml` 和备份文件 `backup/xiuxian/*.json` 都在插件目录里 且被 `.gitignore` 忽略
+配置文件 `config/*/config/*.yaml` 和备份文件 `backup/xiuxian/*.mzb`（旧版为 `.json`） 都在插件目录里 且被 `.gitignore` 忽略（忽略范围是整个 `/backup/*`）
 删目录重装等于把它们一起删掉 修仙玩家数据虽然还在 Redis 但群黑白名单 端口 密码这些配置要重新填
 :::
 
 ::: tip 依赖拉不下来
 `pnpm install` 卡住或者报网络错误时 先确认用的是 pnpm 再考虑给包管理器换 registry 镜像（这是 pnpm 的通用用法 插件源码里没有任何安装脚本或镜像配置）
-`package.json` 的 `scripts` 里只有一条 `build` 跑 `pnpm run build` 是给管理台前端源码用的 普通用户不需要
+`package.json` 的 `scripts` 里 `build` 是给管理台前端源码用的 `format` / `format:check` 是开发时的格式化检查 `backup:tool` 是备份文件工具（`inspect` / `dump` / `pack` / `verify` / `convert` 见[更新与卸载](/guide/update#备份与还原)） 普通用户都不需要跑
 :::
 
 ## 依赖说明

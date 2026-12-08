@@ -23,6 +23,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 保存：`setConfigData()` 把表单数据还原成嵌套结构后逐项写回 YAML
 如果这次填了新密码 会先用 SHA-256 摘要再写进 `login.yaml`
 `totp.secret` 留空则沿用原密钥（前端拿不到它 不能指望回填）
+`totp.enabled` 也一样：表单没带这个键时沿用当前值 所以改别的配置不会把两步验证顺手关掉（2026-12 修复）
 修仙配置的校验现在**在写入之前**执行 校验不过时整次保存被拒绝 不会留下写了一半的文件
 
 ## 面板分组一览
@@ -74,13 +75,16 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | `panel.login.port` | 监听端口号 | 管理台端口 默认 `11451` 可填 0–65535 |
 | `panel.login.password` | 面版密码 | 组件由 `Input` 换成 `InputPassword`（默认隐藏 可切换明文） 留空则保持原密码不变 |
 | `panel.login.trustProxy` | 反代/CDN 信任 | 必填单选组 决定真实客户端 IP 怎么解析 登录限流按哪个 IP 记账：直连暴露（`false` 默认）/ 一层反代（`1`）/ CDN+反代（`2`）/ 完全信任头（`true`） **改后需重启** 详见 [部署与安全](/webui/security) |
+| `panel.auth.token_ttl` | 登录令牌有效期 | 登录令牌有效期（秒） 默认 `604800`（7 天） `-1` 表示永不过期 **改后需重启** |
+| `panel.auth.max_password_attempts` | 最大密码尝试次数 | 单个 IP 连续密码错误上限 默认 `10` **改后需重启** |
+| `panel.auth.max_code_attempts` | 最大验证码尝试次数 | 单次验证码允许的尝试次数 默认 `5` **改后需重启** |
 | `actions` → `forceClose` | 强制关闭TOTP | 验证器丢失时使用 会把 `totp.enabled` 置 `false` 并清空 `totp.secret` |
 
 ## 官机群管
 
 | 字段 | 面板名称 | 含义与默认值 |
 | --- | --- | --- |
-| `groupAdmin.setting.enable` | 启用群管 | 官机（QQBot）群管总开关 默认 **关闭** 不打开时 `#禁言` / `#解禁` / `#踢` / `我要自闭` 都不响应 |
+| `groupAdmin.setting.enable` | 启用官机群管 | 官机（QQBot）群管总开关 默认 **关闭** 不打开时 `#禁言` / `#解禁` / `#踢` / `我要自闭` 都不响应 |
 | `groupAdmin.setting.priority` | 群管优先级 | 指令优先级 数字越低越先响应（**改后需重启**） 默认 `100` |
 
 功能用法见 [群管](/feature/group-admin)
@@ -193,7 +197,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | 字段 | 面板名称 | 含义 |
 | --- | --- | --- |
 | `config.openai.baseURL` | API链接 | 兼容 OpenAI 协议的接口地址 |
-| `config.openai.model` | 模型名称 | 用于审核的模型 |
+| `config.openai.model` | 模型名称 | 用于审核的模型 默认 `deepseek-flash` |
 | `config.openai.apiKey` | API密钥 | 占位提示为 `sk-***` |
 
 这一组是给修仙的宗门名称/简介 AI 审核用的 取值与风险详见 [AI 自动审核](/config/openai)
@@ -202,7 +206,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 
 | 字段 | 面板名称 | 含义 |
 | --- | --- | --- |
-| `config.interface.enable` | 测试接口开关 | 给 QQBot 适配器补充 API 接口 默认关闭 |
+| `config.interface.enable` | 调试接口开关 | 给 QQBot 适配器补充 API 接口 默认关闭 |
 
 ## 保存后落在哪个文件
 
@@ -219,6 +223,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | `config.openai.*` | `config/config/config/openai.yaml` |
 | `config.interface.*` | `config/config/config/interface.yaml` |
 | `panel.login.*` | `config/panel/config/login.yaml` |
+| `panel.auth.*` | `config/panel/config/auth.yaml` |
 | `xiuxian.setting.*` | `config/xiuxian/config/setting.yaml` |
 | `xiuxian.xiuxian.*` | `config/xiuxian/config/xiuxian.yaml` |
 | `xiuxian.Realm.Realms` | `config/xiuxian/config/Realm.yaml` |
@@ -237,9 +242,9 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 
 | 情况 | 是否需要重启 |
 | --- | --- |
-| 面板上标着「修改后需要重启才能生效」的项 以及 `groupAdmin.setting.priority`：`config.Redis.*` `panel.login.host` `panel.login.port` `panel.login.trustProxy` `xiuxian.setting.priority` `xiuxian.setting.cronBackup` `xiuxian.setting.forceSharp` | 需要 |
+| 面板上标着「修改后需要重启才能生效」的项 以及 `groupAdmin.setting.priority`：`config.Redis.*` `panel.login.host` `panel.login.port` `panel.login.trustProxy` `panel.auth.token_ttl` `panel.auth.max_password_attempts` `panel.auth.max_code_attempts` `xiuxian.setting.priority` `xiuxian.setting.cronBackup` `xiuxian.setting.forceSharp` | 需要 |
 | 其余配置项 | 不需要：保存即写入 YAML 并刷新缓存 下次触发指令就生效 |
-| 面版密码 | 不需要 立即生效 已经登录的 token 不会被踢下线 但它最长 7 天后会自动过期 |
+| 面版密码 | 不需要 立即生效 已经登录的 token 不会被踢下线 它的有效期由 `panel.auth.token_ttl` 决定（默认 7 天） |
 
 ## 相关链接
 

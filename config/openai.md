@@ -29,7 +29,7 @@ README 的功能介绍中写作「AI自动审核玩家输入文本」
 baseURL: "https://api.deepseek.com"
 
 # OpenAI的模型
-model: "deepseek-v4-flash"
+model: "deepseek-flash"
 
 # OpenAI的密钥
 apiKey: "sk-***"
@@ -41,7 +41,7 @@ apiKey: "sk-***"
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `baseURL` | `"https://api.deepseek.com"` | 接口地址 填兼容 OpenAI 协议的服务地址 |
-| `model` | `"deepseek-v4-flash"` | 模型名称 必须换成你所选服务真实提供的模型 |
+| `model` | `"deepseek-flash"` | 模型名称 必须换成你所选服务真实提供的模型 |
 | `apiKey` | `"sk-***"` | 密钥 占位值 必须换成自己的 |
 
 ::: warning 默认值只是示例

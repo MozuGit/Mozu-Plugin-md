@@ -35,7 +35,8 @@ Mozu-Plugin/
     │   └── config/setting.yaml
     └── panel/                # 五、管理台
         ├── default/login.yaml
-        └── config/login.yaml
+        ├── default/auth.yaml
+        └── config/
 ```
 
 ::: tip `default` 与 `config` 的关系
@@ -76,14 +77,14 @@ Redis 连接在插件加载时就建立 `Redis.yaml` 的任何改动都需要重
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enable` | `false` | 接口全局开关（测试中） 开启后给 QQBot 适配器补充 API 接口 |
+| `enable` | `false` | 调试接口全局开关 开启后给 QQBot 适配器补充 API 接口 |
 
 ### openai.yaml
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `baseURL` | `"https://api.deepseek.com"` | OpenAI 协议接口地址 |
-| `model` | `"deepseek-v4-flash"` | 用于审核的模型名 |
+| `model` | `"deepseek-flash"` | 用于审核的模型名 |
 | `apiKey` | `"sk-***"` | 占位值 必须换成自己的密钥 |
 
 这一层里的 `openai.yaml` 用于修仙宗门名称/简介的 AI 审核 详见 [AI 自动审核](/config/openai)
@@ -277,7 +278,7 @@ self_add_rate: true
 这一组只有 `setting.yaml` 控制「魔族陌:官机群管」模块（`apps/groupAdmin/groupAdmin.js`） 代码里读的是 `Config.groupAdmin.setting.*`
 
 ```yaml [config/groupAdmin/default/setting.yaml]
-# 启用群管
+# 启用官机群管
 enable: false
 
 # 群管优先级
@@ -286,7 +287,7 @@ priority: 100
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enable` | `false` | 群管总开关 **默认关闭** 不打开的话 `#禁言` / `#解禁` / `#解除全部禁言` 都不会响应 |
+| `enable` | `false` | 官机群管总开关 **默认关闭** 不打开的话 `#禁言` / `#解禁` / `#解除全部禁言` 都不会响应 |
 | `priority` | `100` | 群管指令优先级 数字越小越先响应（**改后需重启**） |
 
 功能用法见 [群管](/feature/group-admin)
@@ -304,7 +305,17 @@ priority: 100
 | `totp.secret` | `""` | TOTP 密钥（Base32） 不会回显到锅巴面板与任何前端接口 |
 | `trustProxy` | `false` | 反向代理 / CDN 信任设置 决定 `req.ip` 怎么解析 登录限流按哪个 IP 记账：`false` 直连暴露 / `1` 一层反代 / `2` CDN+反代 / `true` 完全信任头（**改后需重启** 详见 [部署与安全](/webui/security)） |
 
-账号密码与两步验证的做法见 [部署与安全](/webui/security)
+### auth.yaml
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `token_ttl` | `604800` | 登录令牌有效期（秒） 默认 7 天 `-1` 表示永不过期 |
+| `max_password_attempts` | `10` | 单个 IP 连续密码错误上限 达到上限后锁 60 秒 |
+| `max_code_attempts` | `5` | 单次「忘记密码」验证码允许的尝试次数 |
+
+这三项在 `lib/panelAuth.js` 加载时被读成常量 改完要重启才生效 填 `0` 或留空都会回落成默认值
+`token_ttl` 的 `-1` 是唯一表示「永不过期」的取值 其余数值都会写成 Redis 的 `EX` 过期时间
+账号密码 两步验证与限流的做法见 [部署与安全](/webui/security)
 
 ## 手改 YAML 的注意事项
 
@@ -312,7 +323,7 @@ priority: 100
  层级错了插件会读到 `{}` 或直接报「读取配置文件失败」
 2. **编码固定 UTF-8**：Windows 记事本另存时选 UTF-8（无 BOM） 不要存成 GBK 否则中文境界名 妖兽名会变乱码
 3. **含特殊字符的值要加引号**：例如 `powerFormula: "realm / 10 * cult / 100"` 含 `#` 或 `:` 的文本 不加引号会被当作注释或键值分隔符
-4. **改完重启**：`Redis.yaml` `setting.yaml` 的 `priority` / `forceSharp` / `cronBackup` `groupAdmin/setting.yaml` 的 `priority` `login.yaml` 的 `host` / `port` / `trustProxy` 都属于「修改后需要重启才能生效」
+4. **改完重启**：`Redis.yaml` `setting.yaml` 的 `priority` / `forceSharp` / `cronBackup` `groupAdmin/setting.yaml` 的 `priority` `login.yaml` 的 `host` / `port` / `trustProxy` `auth.yaml` 的 `token_ttl` / `max_password_attempts` / `max_code_attempts` 都属于「修改后需要重启才能生效」
  其余数值与数据类改动保存后即时生效
  `fayan.yaml` / `makeMessage.yaml` 曾在 1.3.0 从 `config/config/` 搬到 `config/example/` 属于文件搬迁 插件本身不需要重启 但旧路径下的文件不会被读取 自定义值要手动搬到新目录
 5. **别改坏数据结构**：数组项必须有 `-`

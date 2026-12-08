@@ -76,9 +76,11 @@ QQBot 适配器下群号通常带 `self_id:` 前缀 建议直接使用锅巴面�
 | `master_no_cd` | 主人不受冷却限制（修炼 开采 切磋 猎杀妖兽的 CD 全部跳过） | `false` |
 | `TextStyle` | 输出文本样式 `0` 普通文本 `1` Markdown | `1` |
 | `cronBackup` | 修仙定时备份的 cron 表达式 | `0 0 * * * *` |
-| `maxBackupFile` | 修仙备份文件上限 `0` 表示无上限 | `10` |
+| `maxBackupFile` | 修仙备份文件上限 `0` 表示无上限 超出后按修改时间删最旧的 | `10` |
 | `contact.peerUid` | 旧版「联系主人」的 QQ Uid（不是 QQ 号） **1.3.0 起帮助页不再读它**：`apps/xiuxian/help.js` 改成固定跳转 QQ `3343712589` 这两项已成为「只写不读」的遗留配置 | `u_KX6qPA4vv-EbmUhf0enyNg` |
 | `contact.peerName` | 旧版「联系主人」的显示文本 同上 改动不再有任何效果 | `魔族陌` |
+
+备份文件默认是 `.mzb` 二进制（带 XOR 混淆 不是加密） 旧版 `.json` 仍可直接还原 查看或转换用 `pnpm backup:tool` 详见[更新与卸载](/guide/update#备份与还原)
 
 ::: info 关于 TextStyle
 设成 `0` 后 修仙回复会被转成**纯文本**：去掉 `**` 标题 引用符号和 `mqqapi` 行内指令 LaTeX 彩色文本还原成普通字 `***` 变成一条 `──────────────` 分隔线 每行前面加 `│`

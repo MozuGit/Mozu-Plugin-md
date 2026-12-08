@@ -138,20 +138,20 @@ Caddy 默认就会为该域名申请并续期 HTTPS 证书
 ## 会话相关的真实实现
 
 管理台**没有使用 Cookie/Session**：`server/index.js` 没有挂载任何 session 中间件 `package.json` 里也没有相关依赖
-真实机制是自建 token 常量与读写都集中在 `lib/panelAuth.js`：
+真实机制是自建 token：令牌有效期与限流阈值来自 `config/panel/config/auth.yaml` 常量与读写都集中在 `lib/panelAuth.js`：
 
 | 环节 | 真实实现 |
 | --- | --- |
 | 签发 | 登录成功后 `crypto.randomBytes(32).toString('hex')` 生成 token |
 | 存储 | 服务端以 Redis 字符串键 `Mozu:panel:token:<token>` 保存（值为 `1`） 浏览器存在 `localStorage` |
 | 校验 | 每个受保护接口用 `isTokenValid()` → `Redis.exists()` 判断 键存在即有效 |
-| 有效期 | **7 天**：`lib/panelAuth.js` 的 `TOKEN_TTL = 60 * 60 * 24 * 7` 写入时带 `EX` 到期由 Redis 自动清除 |
+| 有效期 | 由 `config/panel/config/auth.yaml` 的 `token_ttl` 决定（默认 `604800` 秒即 7 天）：`lib/panelAuth.js` 的 `TOKEN_TTL` 读出这个值 写入时带 `EX` 到期由 Redis 自动清除 填 `-1` 则不带过期时间 **永不过期** |
 | 过期后的表现 | 下一次请求拿到 401 时 前端会清掉浏览器里的 token 提示「token过期或无效」并跳回 `/login` 这一步统一在 `web/src/main.js` 注册的回调里做 各页面不再自己判断 |
 | 退出登录 | **设置 → 安全 → 退出登录** 调 `/api/login?action=exit` 删掉该 token 键 并**总是**返回成功（token 本就无效时回「已退出登录」） |
 | 升级影响 | 服务启动时会执行一次 `Redis.del('Mozu:panel:token')` 清掉旧版本遗留的集合键——升级后**所有旧登录态都会失效** 需要重新登录 |
 | 改密码的副作用 | 通过 **设置 → 安全 → 访问密码** 改密码时 会在签发新 token 的同时**删掉其余所有 token** 其他设备立即掉线 直接手改 `login.yaml` 则不会影响已有登录 |
 
-也就是说 会话安全既依赖「别让人拿到 token」 也别忘了 token 会在 7 天后自然过期
+也就是说 会话安全既依赖「别让人拿到 token」 也别忘了 token 会按 `token_ttl` 自然过期（默认 7 天）
 想让所有已登录的浏览器立刻失效 有两种办法：
 
 ::: tip 主动清理登录态
@@ -167,11 +167,11 @@ redis-cli --scan --pattern "Mozu:panel:token:*" | xargs -r redis-cli DEL
 
 另外几条与安全相关的真实限制（限流现在**全部按 IP 记账**）：
 
-- **密码错误锁**：计数键是 `Mozu:panel:password:error:<IP>` 达到 `MAX_PASSWORD_ATTEMPTS`（10 次）后提示「密码连续错误 请60秒后重试」 首次计数时给该键设 60 秒过期
+- **密码错误锁**：计数键是 `Mozu:panel:password:error:<IP>` 达到 `panel.auth.max_password_attempts`（默认 10 次）后提示「密码连续错误 请60秒后重试」 首次计数时给该键设 60 秒过期
  旧版本用的是全局键 被刷时所有人一起被挡
- 现在只挡刷的那一个 IP
+ 现在只挡刷的那一个 IP 阈值可以在 `config/panel/config/auth.yaml` 的 `max_password_attempts` 里改（需重启）
 - **重置密码用的验证码**：8 位随机数字（旧版本 `randomInt(0, 1000000)` 实际只会产生 7 位 现已修正为 `randomInt(0, 100000000)`） 写入 `Mozu:panel:code:<IP>` 有效期 300 秒
- 尝试次数记在 `Mozu:panel:code:<IP>:count`（首次设 300 秒过期） 累计超过 `MAX_CODE_ATTEMPTS`（5 次）就删掉验证码并提示重新获取 重置成功后会清零
+ 尝试次数记在 `Mozu:panel:code:<IP>:count`（首次设 300 秒过期） 累计超过 `panel.auth.max_code_attempts`（默认 5 次）就删掉验证码并提示重新获取 重置成功后会清零
 - **密码比对是恒定时间的**：`safeEqual()` 用 `crypto.timingSafeEqual` 比较 不会因为比较提前返回而泄露长度或内容信息
 - **Redis 连接错误会打日志**：`lib/Redis.js` 挂了 `error` 事件监听 输出 `[Mozu-Plugin][Redis] <原因>` 不会再静默吞掉连接问题
 - 验证码本身仍然**明文打印在机器人的日志里**
@@ -180,15 +180,22 @@ redis-cli --scan --pattern "Mozu:panel:token:*" | xargs -r redis-cli DEL
 
 | 项目 | 说明 |
 | --- | --- |
-| 位置 | 插件目录下的 `backup/xiuxian/` 文件名形如 `2026-01-01_12-00.json`（时间戳里的 `:` 已改为 `-` 因为冒号在 Windows 文件名里非法） |
-| 文件名清洗 | 自定义文件名会先过 `safeBackupName()`：剥掉路径分隔符与 `: * ? " < > \|` 控制字符 去掉结尾的 `.` 与空格 再补上 `.json` 后缀 避免写出 `backup/xiuxian/` 之外 |
+| 位置 | 插件目录下的 `backup/xiuxian/` 文件名形如 `2026-01-01_12-00.mzb`（时间戳里的 `:` 已改为 `-` 因为冒号在 Windows 文件名里非法） 旧版本留下的备份是 `.json` |
+| 文件名清洗 | 自定义文件名会先过 `scripts/backupFiles.js` 的 `safeBackupName()`：剥掉路径分隔符与 `: * ? " < > \|` 控制字符 去掉结尾的 `.` 与空格 再强制用 `.mzb` 后缀 避免写出 `backup/xiuxian/` 之外 |
 | 目录 | `scripts/backup.js` 备份前会 `mkdirSync(..., { recursive: true })` 自动创建目录 删掉 `backup/` 后不用手动重建 |
 | 产生方式 | 管理台「修仙备份」页手动备份 群里的修仙备份指令 以及 `setting.yaml` 的 `cronBackup` 定时任务（默认 `0 0 * * * *` 每小时一次） |
+| 格式 | MZB v1 二进制：24 字节头部（`MOZUBK` 魔数 版本 标志 创建时间 6 字节混淆盐）+ 记录区 + 16 字节尾部（payload 的 CRC32 记录数 `MZEND`） 默认对 payload 做 XOR 混淆 **这是混淆不是加密** 拿到文件的人照样能用 `pnpm backup:tool dump` 解出明文 所以不能当密文保管 |
 | 内容 | `scripts/backup.js` 的 `backupKeys('Mozu:xiuxian:*', filePath)` 把匹配的 Redis 键整批导出（只导出 `Mozu:` 前缀的键） 包含玩家（修为 灵石 境界 性别 称号列表 灵根） 宗门 兑换码及使用记录等 |
-| 保留数量 | 由 `setting.yaml` 的 `maxBackupFile` 控制（默认 10） 超出后自动删除最旧的 |
-| 敏感性 | 它是一份完整的修仙数据快照 等同于玩家数据本身：里面可能有 QQ/openid 与领奖记录 **不要放进公开仓库 网盘公共目录或随插件包一起发给别人**（`.gitignore` 里的 `/backup/xiuxian/*` 只能防止误提交 防不了你手动压缩上传） |
-| 还原的范围 | 还原走 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*' })`（群指令与管理台都是显式传参）：先把 `Mozu:xiuxian:*` 中不在备份文件里的键删掉 再写回备份内容 用旧备份还原 = 回滚并丢弃此后的新数据 操作前先备份当前状态 |
+| 保留数量 | 由 `setting.yaml` 的 `maxBackupFile` 控制（默认 10） 超出后按文件修改时间删最旧的（旧版 `.json` 也计入） |
+| 敏感性 | 它是一份完整的修仙数据快照 等同于玩家数据本身：里面可能有 QQ/openid 与领奖记录 **不要放进公开仓库 网盘公共目录或随插件包一起发给别人**（`.gitignore` 里的 `/backup/*` 只能防止误提交 防不了你手动压缩上传） |
+| 还原的范围 | 还原走 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*' })`（群指令与管理台都是显式传参） `.mzb` 与旧版 `.json` 都支持：先把 `Mozu:xiuxian:*` 中不在备份文件里的键删掉 再写回备份内容 用旧备份还原 = 回滚并丢弃此后的新数据 操作前先备份当前状态 |
 | 影响边界 | 清理阶段只删 `isMozuKey(k) && !backupKeySet.has(k)` 的键 也就是**只有 `Mozu:` 开头的键可能被删 不会波及其他插件或云崽自身的 Redis 键** `scripts/backup.js` 里的 `isMozuPattern()` 还会拒绝不以 `Mozu:` 开头的 `pattern` 备份文件中存在非法 key 时同样拒绝执行并打印告警 |
+
+::: warning 混淆不等于加密
+`.mzb` 的 XOR 只挡住 `strings` 与文本编辑器 不是密码学保护
+`pnpm backup:tool dump` 不需要任何密钥就能把记录导成 JSON
+请把备份文件当成明文玩家数据来保管 该脱敏就脱敏
+:::
 
 ## 日志里可能出现的敏感信息
 
@@ -219,7 +226,7 @@ redis-cli --scan --pattern "Mozu:panel:token:*" | xargs -r redis-cli DEL
 | 反向代理 | 已改域名 已保留 `X-Real-IP` / `X-Forwarded-For` |
 | trustProxy | 与实际层数一致（直连填「直连暴露」 一层反代填 `1` CDN+反代填 `2`） 改完已重启 |
 | HTTPS | 已用正式证书 |
-| 登录态 | 怀疑泄露时已按前缀清理 `Mozu:panel:token:*`（token 最长 7 天自动过期） |
+| 登录态 | 怀疑泄露时已按前缀清理 `Mozu:panel:token:*`（有效期见 `panel.auth.token_ttl` 默认 7 天） |
 | 备份目录 | 不在公开仓库 不在共享网盘 |
 | 日志 | 分享前已清理验证码 密钥 IP |
 

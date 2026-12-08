@@ -26,7 +26,7 @@ features:
     details: 魔族陌修仙（境界 · 宗门 · 妖兽 · 秘境 · 双修 · 兑换码） 群管禁言 天选之人 伪造聊天 发言统计 定时点赞 QQBot 接口扩展 开箱即用的群聊娱乐全家桶
   - icon: 🧩
     title: 可视化配置
-    details: 支持锅巴面板一键配置所有开关 插件自带 Vue3 + Ant Design Vue 管理台 琉璃拟态（Liquid Glass）界面 修仙玩家 宗门 CDK 与备份均可在线管理
+    details: 支持锅巴面板一键配置所有开关 插件自带 Vue3 + Ant Design Vue 管理台 三套平面配色主题（启明 / 星穹 / 霓幻 含深色） 修仙玩家 宗门 CDK 与备份均可在线管理
   - icon: ⚡
     title: 轻量易装
     details: 克隆 + 安装依赖两条命令即可跑起来 提供 GitHub / Gitee / GitCode 多源加速 机器人内一条指令完成热更新
@@ -60,5 +60,5 @@ cd ./plugins/Mozu-Plugin && pnpm install
 <HomeLinks />
 
 <p style="text-align:center;margin-top:32px;color:var(--vp-c-text-2)">
-遇到问题？先看 <a href="/guide/faq">常见问题</a> 或到 <a href="https://github.com/MozuGit/Mozu-Plugin/issues" target="_blank" rel="noreferrer">GitHub Issues</a> 反馈
+遇到问题 先看 <a href="/guide/faq">常见问题</a> 或到 <a href="https://github.com/MozuGit/Mozu-Plugin/issues" target="_blank" rel="noreferrer">GitHub Issues</a> 反馈
 </p>

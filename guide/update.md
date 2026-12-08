@@ -51,7 +51,7 @@ GitHub 拉不动就先换 `origin` 再拉 具体命令见[安装](/guide/install
 :::
 
 ::: tip 升级不会覆盖你的配置和备份
-`.gitignore` 忽略了 `/config/*/config` 和 `/backup/xiuxian/*` `git pull` 不会动这两处
+`.gitignore` 忽略了 `/config/*/config` 和 `/backup/*` `git pull` 不会动这两处
 版本升级新增的配置项也不用手动补：读取配置时会把 `default/` 的值和 `config/` 的用户值合并 用户值优先 新字段直接取 `default/` 里的默认值
 :::
 
@@ -59,7 +59,7 @@ GitHub 拉不动就先换 `origin` 再拉 具体命令见[安装](/guide/install
 
 按顺序做三步：**先备份 再删目录 最后清 Redis**
 
-1. **备份数据**（可选但强烈建议）：在群里发 `#修仙备份` 生成一份 JSON 快照 文件落在 `backup/xiuxian/` 下
+1. **备份数据**（可选但强烈建议）：在群里发 `#修仙备份` 生成一份 `.mzb` 快照 文件落在 `backup/xiuxian/` 下 旧版 `.json` 备份也能一起拷走
 2. **删除插件目录**：
 
    ```sh
@@ -86,28 +86,32 @@ GitHub 拉不动就先换 `origin` 再拉 具体命令见[安装](/guide/install
 | `Mozu:xiuxian:*` | 修仙玩家信息 背包 宗门 CDK 称号 OpenID 映射等 |
 | `Mozu:msg:*` `Mozu:username` | 发言统计的日/周/月榜数据与昵称缓存 |
 | `Mozu:groupinfo:*` `Mozu:groupbotstate:*` | QQBot 接口缓存的群信息与机器人状态（带 1 小时过期） |
+| `Mozu:groupAdmin:*` | 群管的 `#撤回` 消息记录（`message_id` / `message_id_map`）与「针对撤回」名单（`recallSbMsg`） 都不带过期时间 |
 | `Mozu:remote-ip` | 管理台探测到的公网 IP 缓存（24 小时过期） |
-| `Mozu:panel:*` | 管理台登录令牌（`Mozu:panel:token:<token>` 每个键 7 天过期） 改密码用的验证码与尝试次数 登录限流计数等（验证码是打印在云崽日志里的 不走短信/邮件） |
+| `Mozu:panel:*` | 管理台登录令牌（`Mozu:panel:token:<token>` 有效期由 `config/panel/config/auth.yaml` 的 `token_ttl` 决定 默认 7 天 `-1` 为永不过期） 改密码用的验证码与尝试次数 登录限流计数等（验证码是打印在云崽日志里的 不走短信/邮件） |
 
 配置文件（`config/config/config/` `config/xiuxian/config/` `config/panel/config/`）和备份文件都在插件目录内 跟着第 2 步一起删除
 
 ## 备份与还原
 
 备份逻辑在 `scripts/backup.js` 机器人指令和管理台都调用它
+备份文件默认是 `.mzb` 二进制（Mozu Backup 格式） 旧版本留下的 `.json` 备份仍可列出并直接还原
 
 | 指令 | 说明 | 权限 |
 | --- | --- | --- |
-| `#修仙备份` / `#修仙备份 <文件名>` | 把 `Mozu:xiuxian:*` 全部键导出成 `backup/xiuxian/<文件名或时间戳>.json` 不写文件名就用 `年-月-日_时-分`（分隔符是短横 避免冒号在 Windows 文件名里非法） 自定义文件名会先经过 `safeBackupName()` 清洗 | 主人 + `QQBot` 适配器 + 修仙开关打开 + 群黑白名单通过 |
-| `#修仙备份还原` | 不带文件名时列出可还原的备份（带点击按钮） | 同上 |
-| `#修仙备份还原 <文件名>` | 用指定文件还原 走全量还原：`Mozu:xiuxian:*` 中不在备份里的键会被清理 | 同上 |
+| `#修仙备份` / `#修仙备份 <文件名>` | 把 `Mozu:xiuxian:*` 全部键导出成 `backup/xiuxian/<文件名或时间戳>.mzb` 不写文件名就用 `年-月-日_时-分`（分隔符是短横 避免冒号在 Windows 文件名里非法） 自定义文件名会先经过 `safeBackupName()` 清洗 并强制换成 `.mzb` 后缀 | 主人 + `QQBot` 适配器 + 修仙开关打开 + 群黑白名单通过 |
+| `#修仙备份还原` | 不带文件名时列出可还原的备份（带点击按钮） 最多列 `maxBackupFile` 个（该值为 0 时不限制） | 同上 |
+| `#修仙备份还原 <文件名>` | 用指定文件还原 文件名可以不带后缀 也可以写 `.mzb` 或旧版 `.json`（同名时优先 `.mzb`） 走全量还原：`Mozu:xiuxian:*` 中不在备份里的键会被清理 | 同上 |
 
 其它要点：
 
 - **定时备份**：`apps/xiuxian/backup.js` 注册了一条 task cron 取自 `Config.xiuxian.setting.cronBackup` 默认值 `0 0 * * * *`（六段式：秒 分 时 日 月 周 即每小时整点）
  执行成功会打印 `[魔族陌修仙] 定时备份成功`
-- **文件上限**：`Config.xiuxian.setting.maxBackupFile` 默认 `10` 超出的旧备份会被自动删除
+- **文件上限**：`Config.xiuxian.setting.maxBackupFile` 默认 `10` 超出后按文件修改时间删掉最旧的（统计范围包含旧版 `.json`） 备份清单里同样只列最近的这个数量
 - **目录会自动创建**：`backupKeys()` 写出前会 `mkdirSync(path.dirname(outputFile), { recursive: true })` 手工删掉 `backup/` 目录后不需要自己重建 直接发备份指令即可
-- **备份格式**：`Redis.scanStream` 扫描匹配的键 把 `key / type / ttl / value` 逐条写成 JSON 数组 所以可以直接文本查看
+- **备份格式**：MZB v1 是个二进制容器 头部 24 字节（`MOZUBK` 魔数 版本 `1` 标志位 毫秒时间戳与 6 字节混淆盐） 中间是按 `key / type / ttl / value` 排列的记录 尾部 16 字节（payload 的 CRC32 记录数与 `MZEND` 结束标记）
+ 写入时默认对整段 payload 做 XOR 混淆 **只是为了不让备份被 `strings` 或文本编辑器直接读懂 不是加密** 拿到文件的人照样能解出明文
+- **旧备份兼容**：`restoreKeys()` 先看文件头 不是 `MOZUBK` 就按旧版 JSON 数组解析 所以升级前留下的 `.json` 不用转换也能还原 但新产生的备份一律是 `.mzb`
 - **管理台里也能操作**：管理台的修仙备份页走 `/api/xiuxian/backup?action=getlist|backup|restore|delete` 效果与指令一致
 - **只处理 `Mozu:` 前缀的键**：`scripts/backup.js` 顶部定义了 `const MOZU_PREFIX = 'Mozu:'` 与 `isMozuKey()` / `isMozuPattern()` 两个校验函数
  `backupKeys(pattern, outputFile)` 在 `pattern` 不以 `Mozu:` 开头时打印
@@ -125,5 +129,28 @@ GitHub 拉不动就先换 `origin` 再拉 具体命令见[安装](/guide/install
 前缀校验只是把影响范围限制在 `Mozu:` 之内 不代表还原是「合并」：修仙备份的还原会清理 `Mozu:xiuxian:*` 里不在备份文件中的键 用旧快照还原 = 回滚并丢弃此后的新数据
 动手前先另存一份当前备份（`#修仙备份` 或在管理台备份页新建一个文件）
 :::
+
+## 备份文件工具
+
+`scripts/backup-tool.js` 是个不连 Redis 的命令行工具 `.mzb` 与旧版 `.json` 都能读
+在插件目录里用 `pnpm backup:tool` 或 `node scripts/backup-tool.js` 调用：
+
+| 命令 | 作用 |
+| --- | --- |
+| `inspect <文件>` | 看格式 创建时间 是否混淆 记录数 类型分布 带 TTL 的条数 以及 CRC32 是否通过 |
+| `dump <文件> [--pretty] [--out <文件>]` | 导出成 JSON 记录数组 不写 `--out` 就打到终端 `--pretty` 带缩进 |
+| `pack <in.json> <out.mzb> [--created 时间]` | 把 JSON 记录数组重新打包成 `.mzb` 时间可写毫秒时间戳 秒级时间戳或 ISO 字符串 |
+| `verify <文件>` | 只做完整性校验：魔数 版本 CRC32 记录数与混淆数据能否解开 |
+| `convert <目录> [--delete] [--force]` | 批量把目录里的 `.json` 转成 `.mzb` `--delete` 转换后删源文件 `--force` 覆盖已存在的同名 `.mzb` |
+
+```sh
+pnpm backup:tool inspect backup/xiuxian/2026-01-01_00-00.mzb
+pnpm backup:tool dump backup/xiuxian/2026-01-01_00-00.mzb --pretty --out backup.json
+pnpm backup:tool verify backup/xiuxian/2026-01-01_00-00.mzb
+pnpm backup:tool convert backup/xiuxian --delete
+```
+
+`inspect` 会打印是否启用混淆（例如「混淆：已启用（XOR 流 随机 nonce）」） 看到「混淆」不代表文件被加密
+`convert` 只处理指定目录里的 `.json` 转换失败时退出码非 0 并打印失败个数
 
 相关页面：[常见问题](/guide/faq) [内置管理台](/webui/) [配置文件说明](/config/files)

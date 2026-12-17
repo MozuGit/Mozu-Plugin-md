@@ -127,7 +127,7 @@ reply: "你好呀"
 ```
 
 配置组跟着模块所在目录走：`apps/example/` 下的模块用 `example` 组 修仙用 `xiuxian` 组 管理台用 `panel` 组 `Redis` / `interface` / `openai` 这类通用配置放在 `config` 组
-`model/Config/Config.js` 的 `initCfg()` 在启动时会遍历 `config` `xiuxian` `example` `panel` 四个目录 把 `default/*.yaml` 里尚不存在的文件复制到同级 `config/` 目录并挂上 chokidar 监听——**不需要手写复制逻辑** 也不必预先创建 `config/example/hello.yaml`
+`model/Config/Config.js` 的 `initCfg()` 在启动时会自动扫描 `config/` 下所有带 `default/` 或 `config/` 的子目录 把 `default/*.yaml` 里尚不存在的文件复制到同级 `config/` 目录并挂上 chokidar 监听——**不需要手写复制逻辑** 也不必预先创建 `config/example/hello.yaml`
 
 ### 第 2 步：用 #Config 读取
 
@@ -145,7 +145,7 @@ async fayan(e) {
 | `Config.xiuxian.setting.enable` | `config/xiuxian/<default 或 config>/setting.yaml` 的 `enable` |
 | `Config.panel.login.port` | `config/panel/<default 或 config>/login.yaml` 的 `port` |
 
-读取时 `getDefOrConfig()` 把 `default` 与用户 `config` 合并 用户配置优先
+读取时 `getDefOrConfig()` 把 `default` 与用户 `config` 逐层递归合并 用户配置优先 用户没写的嵌套子键继续取默认值
 文件不存在时返回空对象而不抛错 所以缺配置只会得到 `undefined` 记得写兜底值（仓库里的写法如 `|| "0 0 0 ? * 1"`）
 
 ### 第 3 步：加锅巴面板 schema
@@ -192,14 +192,17 @@ export const schemas = [
 
 ```js [guoba/schemas/index.js]
 batchModifyConfig([
-  { dir: 'config', file: 'Redis', data: nested.config.Redis },
-  { dir: 'config', file: 'openai', data: nested.config.openai },
-  { dir: 'config', file: 'interface', data: nested.config.interface },
-  { dir: 'example', file: 'makeMessage', data: nested.example.makeMessage },
-  { dir: 'example', file: 'fayan', data: nested.example.fayan },
-  { dir: 'example', file: 'like', data: nested.example.like },
-  { dir: 'example', file: 'hello', data: nested.example.hello },
-  { dir: 'panel', file: 'login', data: nested.panel.login },
+  { dir: 'config', file: 'Redis', data: nested.config?.Redis },
+  { dir: 'config', file: 'openai', data: nested.config?.openai },
+  { dir: 'config', file: 'interface', data: nested.config?.interface },
+  { dir: 'groupAdmin', file: 'setting', data: nested.groupAdmin?.setting },
+  { dir: 'example', file: 'makeMessage', data: nested.example?.makeMessage },
+  { dir: 'example', file: 'fayan', data: nested.example?.fayan },
+  { dir: 'example', file: 'like', data: nested.example?.like },
+  { dir: 'example', file: 'chosenOne', data: nested.example?.chosenOne },
+  { dir: 'example', file: 'hello', data: nested.example?.hello },
+  { dir: 'panel', file: 'login', data: nested.panel?.login },
+  { dir: 'panel', file: 'auth', data: nested.panel?.auth }
 ])
 ```
 

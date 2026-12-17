@@ -21,7 +21,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 读取：`getConfigData()` 返回插件的全量配置 但会把 `panel.login.password` 与 `panel.login.totp.secret` 一起置空——**面版密码与 TOTP 密钥都不会回显到前端**（`config.openai.apiKey` 之类的字段仍会回显 见 [AI 自动审核](/config/openai)）
 
 保存：`setConfigData()` 把表单数据还原成嵌套结构后逐项写回 YAML
-如果这次填了新密码 会先用 SHA-256 摘要再写进 `login.yaml`
+如果这次填了新密码 会先用 `lib/password.js` 的 `hashPassword()` 生成 scrypt 哈希再写进 `login.yaml` 并注销当前所有登录令牌（保存后要重新登录）
 `totp.secret` 留空则沿用原密钥（前端拿不到它 不能指望回填）
 `totp.enabled` 也一样：表单没带这个键时沿用当前值 所以改别的配置不会把两步验证顺手关掉（2026-12 修复）
 修仙配置的校验现在**在写入之前**执行 校验不过时整次保存被拒绝 不会留下写了一半的文件
@@ -56,12 +56,17 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | `config.Redis.global` | 全局Redis | 把 Redis 实例挂到云崽的 `global` 上 不与 `global.redis` 冲突（由 `apps/interface.js` 读取） 默认 `false` |
 | `config.Redis.host` | 服务器地址 | Redis 服务器 IP 默认 `127.0.0.1` |
 | `config.Redis.port` | 端口号 | Redis 端口 默认 `6379` |
-| `config.Redis.database` | 数据库编号 | 0–15 默认 `0` |
+| `config.Redis.database` | 数据库编号 | 0–15 默认 `0` 现在会真正选择对应的 DB 旧版本忽略此项 |
 | `config.Redis.connectTimeout` | 连接超时时间 | 毫秒 连接超时后重连 默认 `10000` |
 | `config.Redis.keepAlive` | 心跳间隔 | 毫秒 默认 `3000` |
 | `config.Redis.noDelay` | 禁用Nagle算法 | 降低延迟 默认开启 |
 
 这 7 项面板上都标着「修改后需要重启才能生效」：Redis 连接是在插件加载时建立的
+
+::: danger 升级前先确认该项
+旧版本实际一直连 DB0 2026-12-16 起 `database` 才会真正生效
+如果面板里原本填的是 0 以外的值 升级前请先改回 0 或迁移原 DB0 的数据 否则启动后会看不到旧数据
+:::
 
 ::: tip `global` 这一项
 `config/config/default/Redis.yaml` 最后一行的 `global`（注释：「将Redis挂载到云崽global上」）控制要不要把 Redis 客户端挂到云崽的 `global.Redis` 上 面板上的「全局Redis」开关写的就是这个键
@@ -73,18 +78,18 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | --- | --- | --- |
 | `panel.login.host` | 服务器地址 | `auto` 表示自动获取本机 IP 只有 `host` 为 `auto` 时 启动日志才会打印「外网地址」那一行 |
 | `panel.login.port` | 监听端口号 | 管理台端口 默认 `11451` 可填 0–65535 |
-| `panel.login.password` | 面版密码 | 组件由 `Input` 换成 `InputPassword`（默认隐藏 可切换明文） 留空则保持原密码不变 |
+| `panel.login.password` | 面版密码 | 组件由 `Input` 换成 `InputPassword`（默认隐藏 可切换明文） 留空则保持原密码不变 填了新密码会写成 scrypt 哈希并注销全部登录令牌 |
 | `panel.login.trustProxy` | 反代/CDN 信任 | 必填单选组 决定真实客户端 IP 怎么解析 登录限流按哪个 IP 记账：直连暴露（`false` 默认）/ 一层反代（`1`）/ CDN+反代（`2`）/ 完全信任头（`true`） **改后需重启** 详见 [部署与安全](/webui/security) |
 | `panel.auth.token_ttl` | 登录令牌有效期 | 登录令牌有效期（秒） 默认 `604800`（7 天） `-1` 表示永不过期 **改后需重启** |
-| `panel.auth.max_password_attempts` | 最大密码尝试次数 | 单个 IP 连续密码错误上限 默认 `10` **改后需重启** |
-| `panel.auth.max_code_attempts` | 最大验证码尝试次数 | 单次验证码允许的尝试次数 默认 `5` **改后需重启** |
-| `actions` → `forceClose` | 强制关闭TOTP | 验证器丢失时使用 会把 `totp.enabled` 置 `false` 并清空 `totp.secret` |
+| `panel.auth.max_password_attempts` | 最大密码尝试次数 | 单个 IP 登录失败上限 密码与 TOTP 动态码错误合并计数 默认 `10` **改后需重启** |
+| `panel.auth.max_code_attempts` | 最大验证码尝试次数 | 单次验证码允许的错误次数 默认 `5` 最小 `1` 超过后作废并锁 5 分钟 **改后需重启** |
+| `actions` → `forceClose` | 强制关闭TOTP | 验证器丢失时使用 会把 `totp.enabled` 置 `false` 并清空 `totp.secret` 同时**注销所有登录令牌** 执行后要重新登录 |
 
 ## 官机群管
 
 | 字段 | 面板名称 | 含义与默认值 |
 | --- | --- | --- |
-| `groupAdmin.setting.enable` | 启用官机群管 | 官机（QQBot）群管总开关 默认 **关闭** 不打开时 `#禁言` / `#解禁` / `#踢` / `我要自闭` 都不响应 |
+| `groupAdmin.setting.enable` | 启用官机群管 | 官机（QQBot）群管总开关 默认 **关闭** 不打开时 `#禁言` / `#解禁` / `#踢` / `#撤回` / `#针对撤回` / `我要自闭` 都不响应 |
 | `groupAdmin.setting.priority` | 群管优先级 | 指令优先级 数字越低越先响应（**改后需重启**） 默认 `100` |
 
 功能用法见 [群管](/feature/group-admin)
@@ -142,7 +147,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | 修仙灵根设置 | `xiuxian.sroot.sroot` | 灵根表 每项含 `id`（唯一 不与物品 ID 冲突） `name` `addition` 战力加成（%） `level` 所属概率档 |
 
 ::: warning 保存时的校验
-面板保存修仙配置前会检查三件事 任一不过就整次拒绝保存：`pills` 与 `arts` 的 `id` 是否重复（报「物品ID重复」） `sroot` 的灵根 `id` 是否重复（报「灵根ID重复」） `root_drop` 四档之和是否等于 100（报「灵根概率总和不等于100」）
+面板保存修仙配置前会检查这些条件 任一不过就整次拒绝保存：境界表不能为空且每项要有非空 `name` `pills` / `arts` / `secretRealms` 必须是正确类型 `pills` 与 `arts` 的 `id` 不能重复（报「物品ID重复」） `sroot` 的灵根 `id` 不能重复（报「灵根ID重复」） `root_drop` 必须正好有 `five_elements` / `advanced` / `supreme` / `mozumo` 四个非负数字键 且总和等于 100（否则报「灵根概率配置格式错误」或「灵根概率总和不等于100」）
 校验函数 `validateXiuxianConfig()` 在写文件**之前**调用 所以失败时不会留下写了一半的配置
 :::
 
@@ -244,7 +249,8 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | --- | --- |
 | 面板上标着「修改后需要重启才能生效」的项 以及 `groupAdmin.setting.priority`：`config.Redis.*` `panel.login.host` `panel.login.port` `panel.login.trustProxy` `panel.auth.token_ttl` `panel.auth.max_password_attempts` `panel.auth.max_code_attempts` `xiuxian.setting.priority` `xiuxian.setting.cronBackup` `xiuxian.setting.forceSharp` | 需要 |
 | 其余配置项 | 不需要：保存即写入 YAML 并刷新缓存 下次触发指令就生效 |
-| 面版密码 | 不需要 立即生效 已经登录的 token 不会被踢下线 它的有效期由 `panel.auth.token_ttl` 决定（默认 7 天） |
+| 面版密码 | 不需要 立即生效 保存新密码会**注销所有登录令牌** 需要重新登录 留空保持原密码时不影响登录态 |
+| TOTP 开关 / 强制关闭 TOTP | 不需要 立即生效 启用或关闭会注销其他设备的令牌 强制关闭会注销全部令牌 |
 
 ## 相关链接
 

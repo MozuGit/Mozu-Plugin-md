@@ -10,8 +10,20 @@
 | 改哪个文件 | `config/panel/config/login.yaml` 的 `password` 字段 |
 | 默认值 | 随仓库发布的默认值是空字符串 空密码无法登录（会提示「未设置密码」） |
 | 怎么改 | 三种方式：① 登录后 **设置 → 安全 → 访问密码**（见下节 最推荐） ② 锅巴面板 → `魔族陌面版` → 「面版密码」 ③ 手改 YAML 或用登录页的「忘记密码」重置 |
-| 存的是什么 | 明文或 SHA-256 十六进制串都能被识别 设置页 锅巴面板与「忘记密码」写入的都是 SHA-256 摘要 |
+| 存的是什么 | 设置页 锅巴面板与「忘记密码」写入的都是带随机盐的 scrypt 哈希（`scrypt$16384$8$1$<盐>$<摘要>`） 手写时也认明文 旧版 SHA-256 摘要与 `plain:<明文>` |
 | 建议 | 用一段独立的随机长密码 不要与其他站点复用 |
+
+手写 `login.yaml` 时按这张表判断 `password` 会被怎样识别：
+
+| 写法 | 校验方式 |
+| --- | --- |
+| `scrypt$...` | 推荐形态 带盐 scrypt 哈希 |
+| 64 位十六进制串 | 当作旧版 SHA-256 摘要 |
+| 其他非空文本 | 当作明文 |
+| `plain:<任意文本>` | 强制按明文处理 适合「明文恰好是 64 位纯十六进制」的情况 |
+
+**不需要自己算哈希**：手写明文或旧版摘要都能直接登录 第一次成功登录后服务端会自动把它改写成 scrypt 哈希
+不过明文 HTTP 会直接暴露密码本身 公网仍然必须走 HTTPS（见下文）
 
 ### 在设置页里改密码
 
@@ -20,13 +32,21 @@
 | 要求 | 说明 |
 | --- | --- |
 | 登录态 | 必须带着有效 token（和别的受保护接口一样走 `Authorization: Bearer`） |
-| 当前密码 | 已经设过密码时必填 错了回「当前密码错误」 |
+| 当前密码 | 必填 错了回「当前密码错误」 未设置访问密码时会提示先通过锅巴面板或配置文件设置 |
 | 新密码 | `6～128` 位 且不能与当前密码相同 |
 | 两步验证 | 开启了 TOTP 就必须一起填 6 位动态码 否则回「请输入 TOTP 动态验证码」 |
-| 频率限制 | 同一个 IP 累计 5 次失败后锁住 键 `Mozu:panel:password-change:error:<IP>` 窗口 5 分钟 |
+| 频率限制 | 同一个 IP 累计 5 次失败后锁住 键 `Mozu:panel:password-change:error:<IP>` 窗口 5 分钟 设置页开关双重验证时输错当前密码共用这份计数 |
 
-改成功之后服务端会做三件事：写入新的 SHA-256 摘要 **签发一个新 token 返回给当前浏览器** 并把其余所有 `Mozu:panel:token:*` 全部删掉
+改成功之后服务端会做三件事：写入新的 scrypt 哈希 **签发一个新 token 返回给当前浏览器** 并把其余所有 `Mozu:panel:token:*` 全部删掉
 也就是说**其他设备上的登录态会被立刻踢下线**——这正是怀疑密码泄露时该做的事
+
+另外几种改密码入口对登录态的影响不一样：
+
+| 入口 | 对登录态的影响 |
+| --- | --- |
+| 锅巴面板保存新密码 | 写入 scrypt 哈希后调用 `revokeAllTokens()` **全部 token 都被删掉** 连当前浏览器也要重新登录 |
+| 登录页「忘记密码」重置 | 新密码要求 `6～128` 位 写入 scrypt 哈希并注销全部 token 正常会提示「密码重置成功，其他设备已退出登录」 若清理 token 失败会改为提示手动退出所有设备 |
+| 直接手改 `login.yaml` | 立即生效 但**不会**注销任何现有 token 想踢人就回设置页改一次密码或清理 Redis 里的 token 键 |
 
 ::: danger 不要沿用默认端口 + 空密码
 默认端口是公开写在源码里的 任何人扫到你的端口就能打开登录页
@@ -42,17 +62,19 @@
 | 开关字段 | `config/panel/config/login.yaml` 的 `totp.enabled` |
 | 密钥字段 | 同文件的 `totp.secret`（Base32） |
 | 实现 | `lib/TwoFactorAuth.js` 用 `speakeasy` 生成/校验 签发方 `Mozu-Plugin` 账号名 `魔族陌` 校验容错窗口 1 个时间片 |
-| 开启方式 | 登录管理台 → **设置 → 安全** → 「双重验证 / Authenticator」→ 用验证器 App 扫码（扫不了就手动输入密钥）→ 输入 App 生成的 6 位码完成启用 |
-| 关闭方式 | 同一个页面点关闭 需要输入当前动态码 |
-| 验证器丢了 | 用锅巴面板 `魔族陌面版` 分组的「强制关闭TOTP」按钮 它会关闭 `totp.enabled` 并清空 `totp.secret` |
+| 开启方式 | 登录管理台 → **设置 → 安全** → 「双重验证 / Authenticator」→ 先输入**当前访问密码** → 用验证器 App 扫码（扫不了就手动输入密钥）→ 输入 App 生成的 6 位码完成启用 |
+| 关闭方式 | 同一个页面点关闭 需要输入**当前访问密码**与当前动态码 |
+| 验证器丢了 | 用锅巴面板 `魔族陌面版` 分组的「强制关闭TOTP」按钮 它会关闭 `totp.enabled` 并清空 `totp.secret` **并注销所有登录令牌** 也可以由服务器管理员编辑 `config/panel/config/login.yaml` 把 `totp.enabled` 设成 `false` 保存后重置密码（配置监听会热加载 如未生效再重启） |
 | 忘记密码 | 开启后「忘记密码」重置流程**也要填动态码**：验证码校验通过后服务端还会校验 `totp.secret` 缺码或错码时返回 `needTotp` 页面上的动态码输入框会被展开 |
 | 密钥不回显 | `totp.secret` 和面版密码一样不会发到前端（`guoba/schemas/index.js` 的 `getConfigData()` 把它置空） 保存时该字段留空则沿用原密钥 |
-| 生产建议 | 关闭两步验证需要输入当时的动态码 所以开启前先确认验证器能正常生成验证码（丢了只能用锅巴面板的强制关闭按钮） |
+| 失败限制 | 启用 / 关闭时的 TOTP 验证码错误最多 5 次（窗口 5 分钟 键 `Mozu:panel:tfa:error:<IP>`） 当前密码错误则与设置页改密码共用 `Mozu:panel:password-change:error:<IP>` 的 5 次计数 |
+| 对登录态的影响 | 启用成功或关闭成功后会注销其他设备的 token 当前浏览器保留 从锅巴面板强制关闭则全部 token 失效 |
+| 生产建议 | 关闭两步验证需要当前密码与当时的动态码 所以开启前先确认验证器能正常生成验证码 |
 
 ## 不要把管理台端口暴露到公网
 
 - 服务本身写法固定：`app.listen(PORT, '0.0.0.0')` 没有只监听 `127.0.0.1` 的配置项 所以「不暴露」要靠防火墙或安全组：只允许反向代理所在的本机访问该端口 公网只放行 80/443
-- 管理台没有 HTTPS 登录 token 走 HTTP 明文传输（见下文「会话」）
+- 管理台没有 HTTPS 密码与登录 token 都走 HTTP 明文传输（见下文「会话」）
 - 同一端口同时提供整套管理 API（`/api/xiuxian/*` 能改玩家数据 还原备份） 暴露出去等于把数据库交出去
 - 云服务器上顺手检查安全组与系统防火墙 确认 `port` 只对代理所在的本机放行 没有对 `0.0.0.0/0` 开放
 
@@ -130,8 +152,9 @@ Caddy 默认就会为该域名申请并续期 HTTPS 证书
 
 ## 建议启用 HTTPS
 
-- 登录密码在前端会先做一次 SHA-256 再提交 但服务端**同时接受这个摘要串**作为凭证
- 也就是说 HTTP 明文信道里泄露的摘要可以直接拿去重放登录——这就是必须上 HTTPS 的原因
+- 新登录页**不再**在前端先做 SHA-256 而是直接把访问密码提交给服务端 由 scrypt 校验
+ 也就是说明文 HTTP 下密码本身会暴露 这就是必须上 HTTPS 的原因
+- 旧登录页的浏览器缓存如果还在 它提交的就是 SHA-256 摘要 新校验会当成错误密码 升级后**强制刷新一次登录页**即可
 - 登录成功后返回的 token 通过 `Authorization: Bearer` 头传输 同样需要加密信道保护
 - 用域名 + 证书（Caddy 自动签发 或 Nginx + certbot） 不要用自签证书长期对外服务
 
@@ -147,15 +170,21 @@ Caddy 默认就会为该域名申请并续期 HTTPS 证书
 | 校验 | 每个受保护接口用 `isTokenValid()` → `Redis.exists()` 判断 键存在即有效 |
 | 有效期 | 由 `config/panel/config/auth.yaml` 的 `token_ttl` 决定（默认 `604800` 秒即 7 天）：`lib/panelAuth.js` 的 `TOKEN_TTL` 读出这个值 写入时带 `EX` 到期由 Redis 自动清除 填 `-1` 则不带过期时间 **永不过期** |
 | 过期后的表现 | 下一次请求拿到 401 时 前端会清掉浏览器里的 token 提示「token过期或无效」并跳回 `/login` 这一步统一在 `web/src/main.js` 注册的回调里做 各页面不再自己判断 |
-| 退出登录 | **设置 → 安全 → 退出登录** 调 `/api/login?action=exit` 删掉该 token 键 并**总是**返回成功（token 本就无效时回「已退出登录」） |
-| 升级影响 | 服务启动时会执行一次 `Redis.del('Mozu:panel:token')` 清掉旧版本遗留的集合键——升级后**所有旧登录态都会失效** 需要重新登录 |
-| 改密码的副作用 | 通过 **设置 → 安全 → 访问密码** 改密码时 会在签发新 token 的同时**删掉其余所有 token** 其他设备立即掉线 直接手改 `login.yaml` 则不会影响已有登录 |
+| 退出登录 | **设置 → 安全 → 退出登录** 用 `POST` 调 `/api/login?action=exit` 删掉该 token 键 并**总是**返回成功（token 本就无效时回「已退出登录」） |
+| 升级影响 | 服务启动时仍会执行一次 `Redis.del('Mozu:panel:token')` 清掉最早版本遗留的集合键 新式 `Mozu:panel:token:<token>` 不受影响 |
+| 设置页改密码 | 通过 **设置 → 安全 → 访问密码** 改密码时 会在签发新 token 的同时**删掉其余所有 token** 其他设备立即掉线 清理失败时响应会改为提示手动退出其他设备 |
+| 锅巴面板改密码 | 保存新密码后写入 scrypt 哈希并调用 `revokeAllTokens()` **清空全部 token** 当前浏览器也要重新登录 |
+| 忘记密码重置 | 写入 scrypt 哈希并清空全部 token 正常情况下响应提示「其他设备已退出登录」 |
+| TOTP 启用或关闭 | 需要在设置页输入当前密码与动态码 成功后保留当前 token 并注销其他 token |
+| 强制关闭 TOTP | 锅巴面板的强制关闭会同时注销全部 token |
+| 密码格式迁移 | 登录时发现 `password` 还是明文 旧 SHA-256 或 `plain:` 前缀 会把登录用的密码改写成 scrypt 哈希后存回 `login.yaml` 写文件失败只打警告 不影响本次登录 |
 
 也就是说 会话安全既依赖「别让人拿到 token」 也别忘了 token 会按 `token_ttl` 自然过期（默认 7 天）
-想让所有已登录的浏览器立刻失效 有两种办法：
+想让所有已登录的浏览器立刻失效 可以这样做：
 
 ::: tip 主动清理登录态
 - **推荐**：在「设置 → 安全」里改一次密码 其他设备会被自动踢下线（当前浏览器会拿到新 token 不用重新登录）
+- 或者到锅巴面板改一次密码 它会清空所有登录令牌
 - 或者直接扫 Redis：
 
 ```sh
@@ -167,12 +196,15 @@ redis-cli --scan --pattern "Mozu:panel:token:*" | xargs -r redis-cli DEL
 
 另外几条与安全相关的真实限制（限流现在**全部按 IP 记账**）：
 
-- **密码错误锁**：计数键是 `Mozu:panel:password:error:<IP>` 达到 `panel.auth.max_password_attempts`（默认 10 次）后提示「密码连续错误 请60秒后重试」 首次计数时给该键设 60 秒过期
+- **密码错误锁**：计数键是 `Mozu:panel:password:error:<IP>` 达到 `panel.auth.max_password_attempts`（默认 10 次）后提示「登录尝试次数过多，请60秒后重试」 首次计数时给该键设 60 秒过期
+  密码错误与 TOTP 动态码错误**合并计数** 开了两步验证后失败提示统一为「密码或动态验证码错误」 不告诉对方错在哪个因子
  旧版本用的是全局键 被刷时所有人一起被挡
  现在只挡刷的那一个 IP 阈值可以在 `config/panel/config/auth.yaml` 的 `max_password_attempts` 里改（需重启）
 - **重置密码用的验证码**：8 位随机数字（旧版本 `randomInt(0, 1000000)` 实际只会产生 7 位 现已修正为 `randomInt(0, 100000000)`） 写入 `Mozu:panel:code:<IP>` 有效期 300 秒
- 尝试次数记在 `Mozu:panel:code:<IP>:count`（首次设 300 秒过期） 累计超过 `panel.auth.max_code_attempts`（默认 5 次）就删掉验证码并提示重新获取 重置成功后会清零
-- **密码比对是恒定时间的**：`safeEqual()` 用 `crypto.timingSafeEqual` 比较 不会因为比较提前返回而泄露长度或内容信息
+ 尝试次数记在 `Mozu:panel:code:<IP>:count`（首次设 300 秒过期） 累计超过 `panel.auth.max_code_attempts`（默认 5 次）就删掉验证码 并在 `Mozu:panel:code:lock:<IP>` 上锁 5 分钟 期间获取与重置都会提示稍后再试 重置成功后会清零
+- **密码比对是恒定时间的**：scrypt 摘要和明文 旧摘要里的比对都走恒定时间比较 校验错误不会提前泄露长度或内容
+- **敏感操作要重新验密码**：修改访问密码 生成 TOTP 密钥 启用或关闭两步验证都要求当前访问密码（启用与关闭还要动态码） 光拿到 token 不能直接换掉安全设置
+- **写操作只收 POST**：`/api/login` 里除 `get_code_ttl` 查询外 登录 重置 改密 退出都只接受 `POST` `/api/login/tfa` 的 `create` `enable` `delete` 也只接受 `POST` 传 GET 会收到 405
 - **Redis 连接错误会打日志**：`lib/Redis.js` 挂了 `error` 事件监听 输出 `[Mozu-Plugin][Redis] <原因>` 不会再静默吞掉连接问题
 - 验证码本身仍然**明文打印在机器人的日志里**
 
@@ -181,15 +213,15 @@ redis-cli --scan --pattern "Mozu:panel:token:*" | xargs -r redis-cli DEL
 | 项目 | 说明 |
 | --- | --- |
 | 位置 | 插件目录下的 `backup/xiuxian/` 文件名形如 `2026-01-01_12-00.mzb`（时间戳里的 `:` 已改为 `-` 因为冒号在 Windows 文件名里非法） 旧版本留下的备份是 `.json` |
-| 文件名清洗 | 自定义文件名会先过 `scripts/backupFiles.js` 的 `safeBackupName()`：剥掉路径分隔符与 `: * ? " < > \|` 控制字符 去掉结尾的 `.` 与空格 再强制用 `.mzb` 后缀 避免写出 `backup/xiuxian/` 之外 |
+| 文件名清洗 | 自定义文件名会先过 `scripts/backupFiles.js` 的 `safeBackupName()`：剥掉路径分隔符与 `: * ? " < > \|` 控制字符 去掉开头的点与结尾的 `.` 和空格 再强制用 `.mzb` 后缀 避免写出 `backup/xiuxian/` 之外 与已有文件同名时自动追加 `-2` `-3` 等后缀 不覆盖旧备份 |
 | 目录 | `scripts/backup.js` 备份前会 `mkdirSync(..., { recursive: true })` 自动创建目录 删掉 `backup/` 后不用手动重建 |
-| 产生方式 | 管理台「修仙备份」页手动备份 群里的修仙备份指令 以及 `setting.yaml` 的 `cronBackup` 定时任务（默认 `0 0 * * * *` 每小时一次） |
+| 产生方式 | 管理台「修仙备份」页手动备份 群里的修仙备份指令 以及 `setting.yaml` 的 `cronBackup` 定时任务（默认 `0 0 * * * *` 每小时一次） 每次还原前还会自动生成一份 `pre-restore-<时间>.mzb` 安全快照 |
 | 格式 | MZB v1 二进制：24 字节头部（`MOZUBK` 魔数 版本 标志 创建时间 6 字节混淆盐）+ 记录区 + 16 字节尾部（payload 的 CRC32 记录数 `MZEND`） 默认对 payload 做 XOR 混淆 **这是混淆不是加密** 拿到文件的人照样能用 `pnpm backup:tool dump` 解出明文 所以不能当密文保管 |
 | 内容 | `scripts/backup.js` 的 `backupKeys('Mozu:xiuxian:*', filePath)` 把匹配的 Redis 键整批导出（只导出 `Mozu:` 前缀的键） 包含玩家（修为 灵石 境界 性别 称号列表 灵根） 宗门 兑换码及使用记录等 |
-| 保留数量 | 由 `setting.yaml` 的 `maxBackupFile` 控制（默认 10） 超出后按文件修改时间删最旧的（旧版 `.json` 也计入） |
+| 保留数量 | 由 `setting.yaml` 的 `maxBackupFile` 控制（默认 10） 超出后按文件修改时间删最旧的（旧版 `.json` 与 `pre-restore-*` 快照也计入） |
 | 敏感性 | 它是一份完整的修仙数据快照 等同于玩家数据本身：里面可能有 QQ/openid 与领奖记录 **不要放进公开仓库 网盘公共目录或随插件包一起发给别人**（`.gitignore` 里的 `/backup/*` 只能防止误提交 防不了你手动压缩上传） |
-| 还原的范围 | 还原走 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*' })`（群指令与管理台都是显式传参） `.mzb` 与旧版 `.json` 都支持：先把 `Mozu:xiuxian:*` 中不在备份文件里的键删掉 再写回备份内容 用旧备份还原 = 回滚并丢弃此后的新数据 操作前先备份当前状态 |
-| 影响边界 | 清理阶段只删 `isMozuKey(k) && !backupKeySet.has(k)` 的键 也就是**只有 `Mozu:` 开头的键可能被删 不会波及其他插件或云崽自身的 Redis 键** `scripts/backup.js` 里的 `isMozuPattern()` 还会拒绝不以 `Mozu:` 开头的 `pattern` 备份文件中存在非法 key 时同样拒绝执行并打印告警 |
+| 还原的范围 | 还原走 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*', safetyBackupFile })`（群指令与管理台都是显式传参） `.mzb` 与旧版 `.json` 都支持：先自动备份当前 `Mozu:xiuxian:*` 为 `pre-restore-*.mzb` 再删除备份里没有的键并写回备份内容 用旧备份还原 = 回滚并丢弃此后的新数据 空备份 存在不匹配 `Mozu:xiuxian:*` 的 key 记录类型/值/TTL 非法都会直接拒绝还原 |
+| 影响边界 | 清理阶段只删匹配本次 `pattern` 且不在备份里的键 也就是**只有 `Mozu:xiuxian:*` 可能被删 不会波及其他插件或云崽自身的 Redis 键** `scripts/backup.js` 的 `isMozuPattern()` 会拒绝不以 `Mozu:` 开头的 `pattern` 备份里的 key 还必须匹配本次传入的 `pattern` 否则拒绝执行并打印告警 |
 
 ::: warning 混淆不等于加密
 `.mzb` 的 XOR 只挡住 `strings` 与文本编辑器 不是密码学保护

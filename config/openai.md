@@ -98,7 +98,7 @@ const complettion = await client.chat.completions.create({
 - `apiKey` 以明文形式保存在 `config/config/config/openai.yaml`
  该目录已在 `.gitignore` 中忽略 但**备份 网盘同步 整包分享**都会把它一起带走
  分享插件目录前请先清空密钥
-- 锅巴面板读取配置时只抹掉面版密码 **`config.openai.apiKey` 会原样回显到浏览器前端**
+- 锅巴面板读取配置时只抹掉面版密码与 TOTP 密钥 **`config.openai.apiKey` 会原样回显到浏览器前端**
  因此不要把锅巴面板 管理台直接暴露到公网 也不要在公共网络下打开它们（做法见 [部署与安全](/webui/security)）
 - 密钥泄露后请立刻去服务商控制台吊销并重建 不要只在本地改文件
 - 发送日志或截图求助前 先确认里面没有 `sk-` 开头的字符串

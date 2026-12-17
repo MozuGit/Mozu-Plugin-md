@@ -40,7 +40,8 @@ Mozu-Plugin/
 ├── lib/
 │   ├── protocol.js        # mqqapi / laTex / qagent 协议文本工具
 │   ├── Redis.js           # ioredis 单例
-│   ├── panelAuth.js       # 管理台登录令牌：TTL、限流阈值、Bearer 解析
+│   ├── panelAuth.js       # 管理台登录令牌：TTL、限流阈值、Bearer 解析、批量注销
+│   ├── password.js        # 管理台密码：scrypt 哈希 兼容旧明文与 SHA-256 摘要
 │   └── TwoFactorAuth.js   # TOTP 双因素认证
 ├── model/
 │   ├── Config/
@@ -74,7 +75,8 @@ Mozu-Plugin/
 │       └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
 ├── scripts/
 │   ├── backup.js          # 离线 Redis 备份 / 还原（写入 .mzb 兼容旧 .json）
-│   ├── backupFiles.js     # 备份文件名清洗 / 列表 / 解析 / 裁剪
+│   ├── backupFiles.js     # 备份文件名清洗 / 列表 / 解析 / 裁剪 / 重名后缀
+│   ├── backupJson.js      # 旧版 JSON 备份解析与字符串感知的逗号修复
 │   ├── backup-tool.js     # 命令行工具：inspect / dump / pack / verify / convert
 │   └── mzb.js             # MZB 二进制格式编解码（CRC32 + XOR 混淆）
 ├── server/
@@ -143,7 +145,7 @@ Mozu-Plugin/
 
 | 路径 | 类 / 功能 |
 | --- | --- |
-| `apps/xiuxian/xiuxian.js` | 修仙总入口 只做适配器与黑白名单校验 正文案交给 `model/xiuxian/tools/xiuxianText.js` |
+| `apps/xiuxian/xiuxian.js` | 修仙总入口 只做适配器与黑白名单校验 会去掉指令首尾的 @ 标签 排除 @ 机器人自己 再把正文交给 `model/xiuxian/tools/xiuxianText.js` |
 | `apps/xiuxian/help.js` | `#修仙帮助` |
 | `apps/xiuxian/backup.js` | 修仙备份 / 还原 + 一个 cron 定时备份 task |
 | `apps/xiuxian/title.js` | 排行榜称号定时发放与过期清理 |
@@ -154,7 +156,7 @@ Mozu-Plugin/
 | `apps/example/makeMessage.js` | 伪造聊天 |
 | `apps/example/chosenOne.js` | 天选之人：随机抽一个群成员禁言几秒（插件名就叫「天选之人」 原文件名为 `whois.js`） |
 | `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#撤回` / `#针对撤回`（`#取消针对撤回`）/ `#解除全部禁言` / `#踢`（`#踢黑`） |
-| `apps/groupAdmin/message.js` | 不是 `plugin` 子类 只在文件顶层挂一个 `Bot.on('message')`：开着群管时把每条 QQBot 群消息的 `msg_idx` 与 `message_id` 写进 Redis 给 `#撤回` 用 |
+| `apps/groupAdmin/message.js` | 不是 `plugin` 子类 只在文件顶层挂一个 `Bot.on('message')`：开着群管时把每条 QQBot 群消息的 `msg_idx` 与 `message_id` 写进 Redis 给 `#撤回` 用 zset 每群只保留最近 2000 条 |
 | `apps/groupAdmin/recallMessage.js` | 同样不是 `plugin` 子类 只挂 `Bot.on('message')`：开着群管时检查发信人是否在本群 `recallSbMsg` 名单里 命中就立刻撤回这条消息 |
 
 ::: tip 怎么加新模块
@@ -166,18 +168,19 @@ Mozu-Plugin/
 | 文件 | 说明 |
 | --- | --- |
 | `protocol.js` | 导出 `mqqapi`（生成 `mqqapi://aio/inlinecmd` 点击指令文本） `laTex`（彩色文本） `qagent`（@ 某人） `forceSharp` 开启时会给按钮与帮助文本里的指令加 `/` 前缀（云崽会把 `/` 自动转换成 `#`） |
-| `Redis.js` | 用 `config/config/*/Redis.yaml` 里的 host / port / database 等参数创建 ioredis 实例并默认导出 并挂了一个 `error` 事件监听 把连接错误打成 `[Mozu-Plugin][Redis] <原因>` |
-| `panelAuth.js` | 管理台登录令牌与限流阈值的唯一出处：`TOKEN_TTL` `MAX_PASSWORD_ATTEMPTS` `MAX_CODE_ATTEMPTS` 都从 `config/panel/config/auth.yaml` 的 `token_ttl` / `max_password_attempts` / `max_code_attempts` 读取（默认 7 天 / 10 / 5） 另有 `tokenKey()`（Redis 键 `Mozu:panel:token:<token>`） `getBearerToken()` `isTokenValid()` `revokeToken()` |
+| `Redis.js` | 用 `config/config/*/Redis.yaml` 里的 host / port / db 等参数创建 ioredis 实例并默认导出 库号会解析并限制在 0–15 非法值回退 DB0 且非 0 或非法时会打印 `[Mozu-Plugin][Redis]` 警告 另挂 `error` 事件监听把连接错误打成日志 |
+| `panelAuth.js` | 管理台登录令牌与限流阈值的唯一出处：`TOKEN_TTL` `MAX_PASSWORD_ATTEMPTS` `MAX_CODE_ATTEMPTS` 都从 `config/panel/config/auth.yaml` 的 `token_ttl` / `max_password_attempts` / `max_code_attempts` 读取（默认 7 天 / 10 / 5 其中验证码次数必须是正整数） 另有 `tokenKey()`（Redis 键 `Mozu:panel:token:<token>`） `getBearerToken()` `isTokenValid()` `revokeToken()` `revokeAllTokens()` |
+| `password.js` | 管理台密码哈希与校验：`hashPassword()` 生成带随机盐的 `scrypt$...` 哈希 `verifyPassword()` 兼容 scrypt 旧 SHA-256 摘要 明文与 `plain:` 前缀 `needsRehash()` 判断登录后是否需要迁移 |
 | `TwoFactorAuth.js` | 基于 speakeasy 的 TOTP：`generateSecret()` 生成密钥与 otpauth 链接 `verifyToken()` 校验验证码 |
 
 ## model/ —— 业务逻辑
 
 | 路径 | 说明 |
 | --- | --- |
-| `Config/Config.js` | 配置中心 启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录 并用 chokidar 监听改动 目录列表由 `dirCfgNames` **自动扫描**得出（`config/` 下凡是带 `default/` 或 `config/` 的子目录都算 按名字排序 跳过 `.` 开头的目录） 可用 `Config.example.fayan` `Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml |
-| `Config/YamlReader.js` | 基于 `yaml` 包的读写封装 提供 `get / set / delete / addIn / jsonData` |
+| `Config/Config.js` | 配置中心 启动时把 `config/<目录>/default/*.yaml` 复制到同级的 `config/` 目录 并用 chokidar 监听改动 目录列表由 `dirCfgNames` **自动扫描**得出（`config/` 下凡是带 `default/` 或 `config/` 的子目录都算 按名字排序 跳过 `.` 开头的目录） 可用 `Config.example.fayan` `Config.xiuxian.setting` 这种「`Config.<组名>.<文件名>`」代理方式直接读某个 yaml 默认值与用户值逐层递归合并 `modify()` 会校验目录 文件名与键路径 `reload()` 可在重置配置后重挂监听与缓存 |
+| `Config/YamlReader.js` | 基于 `yaml` 包的读写封装 提供 `get / set / delete / addIn / jsonData` 解析出语法错误时会抛出带文件路径的错误 不再当成空文档继续 |
 | `Config/Version.js` | 导出 `Plugin_Path` `Plugin_Name` `Plugin_Version` `Plugin_pkg` |
-| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST/DELETE /v2/…` 这组请求（机器人详情 用户信息 分享链接 群信息 机器人状态 群成员列表/信息 入群申请 入群审批 撤回消息 禁言列表 禁言 踢人）封装成方法 `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** 群成员列表翻页之间会自己等 1 秒 撤回按 10 条一批 批间只歇 10 毫秒且请求不等待响应 |
+| `QQBot/interface.js` | `QQBotApi` 类：把 `GET/POST/DELETE /v2/…` 这组请求（机器人详情 用户信息 分享链接 群信息 机器人状态 群成员列表/信息 入群申请 入群审批 撤回消息 禁言列表 禁言 踢人）封装成方法 并导出 `stripSelfPrefix()` 与 `resolveRawGroupId()` `apps/groupAdmin/` 与 `apps/example/chosenOne.js` 直接 `new` 它 **不受 `config.interface.enable` 影响** 群成员列表翻页之间会自己等 1 秒且最多 100 页 审批会自动匹配 `join_request_id` 撤回按 10 条一批 批间等 10 毫秒 每条请求都会 await 且对 429 最多重试 3 次 |
 | `groupAdmin/common.js` | `checkPermission(e, permission, role, isReply)`：同时校验操作者（主人 / 群主 / 群管）与机器人（是否群管理）权限 失败时直接回复原因 |
 | `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表 `muteMembers(members)` 批量禁言（`time` 为 0 即解禁） `kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组 也可传 `{ member_openid }` 对象数组 内部会先取出 openid） `recallMsg(...ids)` 批量撤回 |
 | `ai/openai.js` | `aiAuditText()`：把用户文本丢给 OpenAI 兼容接口判断是否违规 |
@@ -229,15 +232,17 @@ Mozu-Plugin/
 ## scripts/ —— 离线脚本
 
 `scripts/backup.js` 是通用的 Redis 备份 / 还原工具 **只认 `Mozu:` 前缀的键**：`backupKeys(pattern, file)` 用 `scanStream` 遍历匹配的键 按 string / hash / list / set / zset 分别取值 写成 `.mzb` 二进制（pattern 不以 `Mozu:` 开头会告警并返回 `null` 扫描到的非 `Mozu:` 键也会被过滤掉）
-`restoreKeys(file, options)` 反向写回 `pattern` 默认是 `Mozu:*` 非法 pattern 与备份文件里带非 `Mozu:` 前缀的 key 都会被拒绝 开启 `purge` 时清理的是「匹配 pattern 带 `Mozu:` 前缀 又不在备份里」的键——**云崽自身的 Redis 键不会被删**
-读文件时先看魔数 是 `MOZUBK` 就走 MZB 解码 否则按旧版 JSON 数组解析 所以旧备份仍能直接还原
-修仙备份模块就是调它来处理 `Mozu:xiuxian:*` 的 还原时显式传 `{ purge: true, pattern: 'Mozu:xiuxian:*' }`
+`restoreKeys(file, options)` 反向写回 `pattern` 默认是 `Mozu:*` 非法 pattern 与备份文件里带非 `Mozu:` 前缀或不匹配本次 pattern 的 key 都会被拒绝 开启 `purge` 时清理的是「匹配 pattern 带 `Mozu:` 前缀 又不在备份里」的键——**云崽自身的 Redis 键不会被删**
+读文件时先看魔数 是 `MOZUBK` 就走 MZB 解码 否则按旧版 JSON 数组解析 所以旧备份仍能直接还原 还原前会校验记录类型 值格式 记录数 TTL 与 key 是否匹配 空备份直接拒绝
+`options.safetyBackupFile` 有值时先在写入前把当前 `pattern` 数据另存为一份备份 生成失败会中止还原 已被业务层的统一流程调用
+修仙备份模块就是调它来处理 `Mozu:xiuxian:*` 的 还原时显式传 `{ purge: true, pattern: 'Mozu:xiuxian:*', safetyBackupFile }`
 
 | 文件 | 说明 |
 | --- | --- |
-| `scripts/backup.js` | Redis 键与 `.mzb` / 旧版 `.json` 之间的转换 只导出 `backupKeys` / `restoreKeys` |
-| `scripts/backupFiles.js` | `safeBackupName()` 清洗文件名 `listBackupFiles()` 列目录 `resolveBackupFile()` 解析文件名 `pruneBackupFiles()` 按修改时间保留最近 N 个 |
-| `scripts/mzb.js` | MZB v1 格式：24 字节头 `MOZUBK` + varuint 记录 + 16 字节尾（CRC32 记录数 `MZEND`） xorshift32 密钥流做 XOR 混淆 只依赖 `node:fs` / `node:stream` / `node:crypto` |
+| `scripts/backup.js` | Redis 键与 `.mzb` / 旧版 `.json` 之间的转换 导出 `backupKeys` / `restoreKeys` 写入用独占创建 备份与还原都会校验 key 前缀与 pattern |
+| `scripts/backupFiles.js` | `safeBackupName()` 清洗文件名（去掉开头的点与结尾空格） `resolveUniqueBackupName()` 为重名文件追加 `-2` 等后缀 `listBackupFiles()` 按修改时间列目录 `resolveBackupFile()` 解析文件名 `pruneBackupFiles()` 按修改时间保留最近 N 个 |
+| `scripts/backupJson.js` | 旧版 JSON 备份解析：补齐外层数组括号 在字符串外修复多余逗号 空内容与非法 JSON 会抛出清晰错误 供 `backup.js` 与 `backup-tool.js` 共用 |
+| `scripts/mzb.js` | MZB v1 格式：24 字节头 `MOZUBK` + varuint 记录 + 16 字节尾（CRC32 记录数 `MZEND`） xorshift32 密钥流做 XOR 混淆 只依赖 `node:fs` / `node:stream` / `node:crypto` 写入文件时支持独占创建 6 字节 nonce 会归一化 |
 | `scripts/backup-tool.js` | 不连 Redis 的命令行工具 支持 `inspect` / `dump` / `pack` / `verify` / `convert` 用 `pnpm backup:tool` 调用 说明见[更新与卸载](/guide/update#备份文件工具) |
 
 ## server/ —— Express 后端

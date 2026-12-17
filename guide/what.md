@@ -29,7 +29,7 @@
 | 发言统计 | `apps/example/fayan.js` | `#发言榜` 查日/周/月榜 `#清除发言 @某人` `#清除本群发言` 清记录 | 需要 Redis 两个清除指令限主人 非 QQBot 走纯文本 QQBot 下可发 Markdown + 按钮 |
 | 定时点赞 | `apps/example/like.js` | 按 cron 定时给 `targets` 里的 QQ 点赞（调用 OneBot 的 `send_like` 类接口） 可配批次 单批次数与批次间隔 | `Config.example.like.enable` 默认 **false** 且 `targets` 不能为空 需要适配器提供 `sendApi` / `sendLike` / `like` 之一 **没有群指令** 纯定时任务 |
 | 天选之人 | `apps/example/chosenOne.js` | `天选之人` 随机抽一个群成员禁言 5～60 秒 `self_add_rate` 打开时发起人有约三成概率自己中招 | `Config.example.chosenOne.enable` 默认 **true** 仅 `QQBot` 仅群聊 机器人必须是群管理 原模块名为 `whois` |
-| 群管 | `apps/groupAdmin/groupAdmin.js`（指令） `message.js`（撤回用的消息记录） `recallMessage.js`（针对撤回） | `#禁言` / `#解禁` / `#撤回 [数量]` / `#针对撤回 @某人`（`#取消针对撤回`）/ `#解除全部禁言` / `#踢`（`#踢黑` 同时拉黑）/ `我要自闭`（禁言自己） 可一次 @ 多人 支持中文数字与秒/分/时/天等时间单位 | 仅 `QQBot` `Config.groupAdmin.setting.enable` 默认 **false**（锅巴面板「官机群管」分组或手改 YAML 都能打开） 机器人必须是群管理 改别人需群主 / 群管 / 主人 `我要自闭` 普通群员就能用 |
+| 群管 | `apps/groupAdmin/groupAdmin.js`（指令） `message.js`（撤回用的消息记录） `recallMessage.js`（针对撤回） | `#禁言` / `#解禁` / `#撤回 [数量]` / `#针对撤回 @某人`（`#取消针对撤回`）/ `#解除全部禁言` / `#踢`（`#踢黑` 同时拉黑）/ `我要自闭`（禁言自己） 可一次 @ 多人 目标优先取 @ 也认裸 openid 支持中文数字与多种中英文时间单位 单次禁言上限 30 天 | 仅 `QQBot` `Config.groupAdmin.setting.enable` 默认 **false**（锅巴面板「官机群管」分组或手改 YAML 都能打开） 机器人必须是群管理 改别人需群主 / 群管 / 主人 `我要自闭` 普通群员就能用 |
 | QQBot 接口 | `apps/interface.js` | 给 QQBot 适配器补机器人 / 用户信息 / 群信息 / 群成员列表 / 入群申请与审批 / 禁言 / 撤回 / 分享链接等接口 并把 `mqqapi`/`laTex`/`qagent` 挂到 `global.Mozu` | `Config.config.interface.enable` 默认 **false** 要去锅巴面板手动打开 仅 QQBot 注意群管与天选之人是直接调 `model/QQBot/interface.js` 的 **不依赖**这个开关 |
 | 更新 | `apps/update.js` | `#魔族陌更新`（含强制变体） `#魔族陌更新日志` | 更新要主人权限 底层依赖云崽自带的更新模块 |
 
@@ -42,7 +42,7 @@
 | --- | --- | --- | --- |
 | `apps/` | 指令层 | 每个 `.js` 就是一个 `plugin` 子类 声明 `reg` 正则与 `fnc` 处理函数 `index.js` 会递归加载该目录下所有 `.js` | `apps/xiuxian/xiuxian.js` `apps/example/fayan.js` |
 | `model/` | 业务层 | 玩法逻辑 配置读写与版本信息 | `model/xiuxian/xiuxian.js`（玩法核心） `model/Config/Config.js`（YAML 配置） `model/Config/Version.js` `model/ai/openai.js` |
-| `lib/` | 工具层 | 与业务无关的基础设施 | `lib/Redis.js`（ioredis 客户端） `lib/protocol.js`（mqqapi / laTex / qagent） `lib/TwoFactorAuth.js`（TOTP） `lib/panelAuth.js`（管理台令牌） |
+| `lib/` | 工具层 | 与业务无关的基础设施 | `lib/Redis.js`（ioredis 客户端） `lib/protocol.js`（mqqapi / laTex / qagent） `lib/password.js`（管理台密码哈希） `lib/TwoFactorAuth.js`（TOTP） `lib/panelAuth.js`（管理台令牌） |
 | `config/` | 配置层 | 五组配置目录 `config/` `xiuxian/` `groupAdmin/` `example/` `panel/` 每组下 `default/` 是模板 `config/` 是用户实际生效的配置 | `config/xiuxian/default/setting.yaml` `config/groupAdmin/default/setting.yaml` `config/panel/default/login.yaml` |
 | `web/public/` | 静态资源 | 管理台的图标 **不参与打包** 由 Express 挂第二个静态目录直接对外提供 | `web/public/Mo.png` `web/public/favicon.ico` |
 | `guoba/` | 面板层 | 锅巴面板的接入与表单定义 根目录的 `guoba.support.js` 是对外入口 | `guoba/index.js` `guoba/pluginInfo.js` `guoba/schemas/` |
@@ -56,7 +56,7 @@
 
 - **指令**：`apps/` 下每个文件导出一个继承 `plugin` 的类 用 `name` `dsc` `event` `priority` 和 `rule` 声明自己
  `rule` 里的 `reg` 是匹配消息的正则 `fnc` 是对应的处理函数
-- **配置**：`model/Config/Config.js` 在启动时把 `config/<组>/default/*.yaml` 复制成 `config/<组>/config/*.yaml` 读取时把两者合并（用户值优先） 并用 chokidar 监听文件变化
+- **配置**：`model/Config/Config.js` 在启动时把 `config/<组>/default/*.yaml` 复制成 `config/<组>/config/*.yaml` 读取时把两者逐层递归合并（用户值优先） 并用 chokidar 监听文件变化
 - **定时任务**：用 `task` 字段声明 cron 例如修仙定时备份的 `0 0 * * * *`
 - **HTTP 服务**：`server/index.js` 用 express 起管理台 接口挂在 `/api` 下（`/api/login` `/api/xiuxian` `/api/about`） 静态页面由 `server/static` 提供
 - **锅巴面板**：根目录的 `guoba.support.js` 转发到 `guoba/index.js` 的 `supportGuoba()` 返回 `pluginInfo` 与 `configInfo`

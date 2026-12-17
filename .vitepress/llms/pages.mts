@@ -69,7 +69,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
       },
       {
         route: '/guide/update',
-        description: '指令更新与手动 git pull 卸载步骤 数据清理与备份还原',
+        description: '指令更新与手动 git pull 升级前检查 卸载步骤 数据清理与备份还原',
       },
       {
         route: '/guide/faq',
@@ -102,7 +102,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
       },
       {
         route: '/feature/group-admin',
-        description: 'QQBot 适配器下的禁言 解禁 撤回 与踢人 只在 QQBot 下可用 默认关闭',
+        description: 'QQBot 适配器下的禁言 解禁 撤回 针对撤回 与踢人 支持 @ 与裸 openid 默认关闭',
       },
       {
         route: '/feature/qqbot-api',
@@ -136,7 +136,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
       },
       {
         route: '/webui/security',
-        description: '管理台密码 TOTP 双因素认证 与公网暴露的风险和反向代理做法',
+        description: '管理台密码存储 登录与 TOTP 限流 会话注销 以及反向代理与备份敏感性',
       },
     ],
   },

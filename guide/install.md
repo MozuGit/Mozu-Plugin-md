@@ -151,6 +151,7 @@ git pull
 管理台前端只有在你要改 `web/src/` 源码时才需要 `pnpm run build`（也就是 `vite build`） 仓库里已经带了构建好的 `server/static` 直接用即可
 
 Redis 相关配置在 `config/config/default/Redis.yaml`：`host` `port` `database` `connectTimeout` `keepAlive` `noDelay` 改完要重启
+`database` 会真正选择 0–15 号库 非法值回退 0 号库并打警告 从旧版本升级且之前填过非 0 值的 请先看[更新与卸载](/guide/update#升级前先看)
 连不上会同时影响发言统计 修仙和管理台 排查方法见[常见问题](/guide/faq)
 
 ## 锅巴面板（可选）

@@ -14,11 +14,11 @@ Mozu-Plugin 是适用于 [TRSS-Yunzai](https://github.com/TimeRainStarSky/Yunzai
 | 快速开始 | [安装](/guide/install) | 克隆到 `./plugins/Mozu-Plugin` 安装依赖 重启后怎么确认载入成功 |
 | 快速开始 | [更新与卸载](/guide/update) | 指令更新与手动更新 升级前检查 卸载步骤 数据清理与备份还原 |
 | 快速开始 | [常见问题](/guide/faq) | 指令没反应 依赖装不上 面板看不到插件 管理台与 Redis 排错 |
-| 功能 | [魔族陌修仙](/feature/xiuxian) | 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码等玩法与指令表 |
+| 功能 | [魔族陌修仙](/feature/xiuxian) | 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码 换绑ID 等玩法与指令表 |
 | 功能 | [伪造聊天](/feature/make-message) | `#伪造聊天` 与 `#伪造复读` 的语法 图片与时间戳写法 |
 | 功能 | [发言统计](/feature/fayan) | `#发言榜` 日/周/月榜 发言记录清除与统计口径 |
 | 功能 | [定时点赞](/feature/like) | 定时给指定 QQ 点赞 只有定时任务 没有群指令 默认关闭 |
-| 功能 | [天选之人](/feature/chosenOne) | 随机抽一个群友并当场禁言 5～60 秒 需要机器人群管理 |
+| 功能 | [天选之人](/feature/chosenOne) | 随机抽一个群友并当场禁言 5～60 秒 可调发起人中招概率 需要机器人群管理 |
 | 功能 | [群管](/feature/group-admin) | QQBot 下的禁言 解禁 撤回 针对撤回 与踢人 支持 @ 与裸 openid 默认关闭 |
 | 功能 | [QQBot 接口](/feature/qqbot-api) | 插件补的 QQBot 适配器接口（机器人 用户 群信息 群成员 禁言 入群审批 撤回等） 默认关闭 |
 | 配置 | [锅巴面板配置](/config/guoba) | 在锅巴面板里改 Redis 管理台 修仙 官机群管 示例功能 AI 审核 接口开关 |
@@ -26,7 +26,7 @@ Mozu-Plugin 是适用于 [TRSS-Yunzai](https://github.com/TimeRainStarSky/Yunzai
 | 配置 | [AI 自动审核](/config/openai) | 修仙宗门名称/简介的 AI 审核配置：`baseURL` `model` `apiKey` |
 | 管理台 | [内置管理台](/webui/) | 插件自带的 Vue3 + Ant Design Vue 管理台 端口 登录与功能范围 |
 | 管理台 | [部署与安全](/webui/security) | 管理台密码存储 登录与 TOTP 限流 会话注销以及公网暴露风险 |
-| 开发 | [项目结构](/develop/structure) | `apps/` `model/` `lib/` `config/` `guoba/` `server/`+`web/` 的分层职责 |
+| 开发 | [项目结构](/develop/structure) | `apps/` `model/` `lib/` `config/` `guoba/` `server/`+`web/` 与 `.github/` PR 检查的分层职责 |
 | 开发 | [新增功能模块](/develop/module) | 按现有约定加一条指令：写 `apps/` 文件 挂配置 接锅巴面板 |
 | 开发 | [修仙数据扩展](/develop/xiuxian-data) | 境界 妖兽 秘境 丹药 功法 灵根等 YAML 数据的扩展方式 |
 | 关于 | [关于与联系](/other/about) | 作者 交流群 反馈渠道与赞助方式 |

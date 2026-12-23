@@ -82,7 +82,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
     pages: [
       {
         route: '/feature/xiuxian',
-        description: '核心玩法与指令表 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码',
+        description: '核心玩法与指令表 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码 换绑ID',
       },
       {
         route: '/feature/make-message',
@@ -98,7 +98,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
       },
       {
         route: '/feature/chosenOne',
-        description: '天选之人 随机抽一个群友并当场禁言几秒',
+        description: '天选之人 随机抽一个群友并当场禁言几秒 可调 0–100 的发起人中招概率',
       },
       {
         route: '/feature/group-admin',
@@ -145,7 +145,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
     pages: [
       {
         route: '/develop/structure',
-        description: 'apps/ model/ lib/ config/ guoba/ server/ 与 web/ 的分层职责',
+        description: 'apps/ model/ lib/ config/ guoba/ server/ web/ 与 .github/ PR 检查的分层职责',
       },
       {
         route: '/develop/module',

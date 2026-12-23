@@ -218,4 +218,6 @@ batchModifyConfig([
  单个模块报错不会拖垮其它模块（入口用 `Promise.allSettled`） 所以「只有我的功能不生效」通常就是本文件载入失败了
 - 功能没反应时先确认开关与适配器：修仙系列普遍有 `if (!['QQBot'].includes(e?.bot?.adapter?.name) || !Config.xiuxian.setting.enable) return false` 非 QQBot 适配器或开关关闭时会静默放行 看起来就像「没实现」
  日志前缀（`[魔族陌修仙]` `[魔族陌面版]`）能帮你判断报错属于哪个子系统
-- 代码风格统一交给 prettier（仓库根的 `.prettierrc`：无分号 单引号 `printWidth: 120`） 提交前跑一次 `npx prettier --write .` 免得格式差异淹没真正的改动
+- 代码风格统一交给 Prettier（仓库根的 `.prettierrc`：无分号 单引号 `printWidth: 120`） 提交前跑一次 `pnpm format` 或用 `pnpm format:check` 自检 免得格式差异淹没真正的改动
+  提 PR 后 `.github/workflows/format-check.yml` 会再跑 `pnpm dlx prettier@3.9.10 --check .` 格式不通过就不会进入 `build` job
+  `build` job 会用 `pnpm install --no-frozen-lockfile --ignore-scripts` 与 `pnpm build` 验证管理台前端能构建 两个 job 都是 Node 24 + pnpm 11.7.0

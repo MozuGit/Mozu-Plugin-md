@@ -9,6 +9,9 @@
 
 ```text
 Mozu-Plugin/
+├── .github/
+│   └── workflows/
+│       └── format-check.yml # PR 的 Prettier 检查与构建工作流
 ├── apps/                  # 指令层：按功能分文件，启动时被递归扫描加载
 │   ├── example/           # 官方示例模块（同样会被加载）
 │   │   ├── fayan.js       # 魔族陌:发言统计
@@ -93,6 +96,19 @@ Mozu-Plugin/
 └── vite.config.js         # 管理台构建配置（root: web，outDir: ../server/static）
 ```
 
+## .github/ —— PR 检查
+
+`.github/workflows/format-check.yml` 只在 `pull_request` 事件触发 权限只有 `contents: read` 同一个 PR 再推送会取消上一轮未结束的检查
+两个 job 都在 Ubuntu 上运行 用 Node 24 与 pnpm 11.7.0：
+
+| job | 名称 | 做什么 |
+| --- | --- | --- |
+| `format-check` | Prettier | 检出代码后直接跑 `pnpm dlx prettier@3.9.10 --check .` 不安装项目依赖 格式不对就失败 后面的 `build` 不会执行 |
+| `build` | CD - 构建 | 需要 `format-check` 通过 再执行 `pnpm install --no-frozen-lockfile --ignore-scripts` 与 `pnpm build` 验证管理台能构建 |
+
+仓库不提交 pnpm 锁文件（`pnpm-lock.yaml` 在 `.gitignore` 里） 工作流因此固定 Prettier 版本 只装格式化工具一个包
+本地对应命令是 `pnpm format`（写入格式化）与 `pnpm format:check`（只检查） 提交 PR 前先自检
+
 ## 根目录文件
 
 | 文件 | 作用 |
@@ -102,8 +118,9 @@ Mozu-Plugin/
 | `web/index.html` | 管理台的 HTML 模板（Vite 的入口） 标题为「魔族陌 - MozuAdmin」 |
 | `vite.config.js` | 管理台构建配置：`root: 'web'` `outDir: '../server/static'` `emptyOutDir: true` |
 | `package.json` | 依赖清单 `version` 版本号 `imports` 别名 |
+| `.github/workflows/format-check.yml` | PR 的 Prettier 格式检查与构建 见上文「.github/ —— PR 检查」 |
 | `web/public/` | 不参与打包的静态资源：`Mo.png` `favicon.ico` 由 `server/index.js` 另挂一个 `express.static` 对外提供（`vite.config.js` 里 `copyPublicDir: false` 构建不会复制它） |
-| `.prettierrc` / `.prettierignore` | 代码格式化配置：无分号 单引号 `printWidth: 120` `arrowParens: "always"` `trailingComma: "none"` 提交前可跑 `npx prettier --write .` |
+| `.prettierrc` / `.prettierignore` | 代码格式化配置：无分号 单引号 `printWidth: 120` `arrowParens: "always"` `trailingComma: "none"` 提交前跑 `pnpm format` PR 工作流会跑同一套检查 |
 | `LICENSE` / `README.md` | GPL-3.0-or-later 许可 项目说明 |
 
 ### 入口 index.js 做了什么
@@ -145,7 +162,7 @@ Mozu-Plugin/
 
 | 路径 | 类 / 功能 |
 | --- | --- |
-| `apps/xiuxian/xiuxian.js` | 修仙总入口 只做适配器与黑白名单校验 会去掉指令首尾的 @ 标签 排除 @ 机器人自己 再把正文交给 `model/xiuxian/tools/xiuxianText.js` |
+| `apps/xiuxian/xiuxian.js` | 修仙总入口 只做适配器与黑白名单校验 会去掉指令首尾的 @ 标签（标签与指令之间允许空白） 排除 @ 机器人自己 再把正文交给 `model/xiuxian/tools/xiuxianText.js` |
 | `apps/xiuxian/help.js` | `#修仙帮助` |
 | `apps/xiuxian/backup.js` | 修仙备份 / 还原 + 一个 cron 定时备份 task |
 | `apps/xiuxian/title.js` | 排行榜称号定时发放与过期清理 |
@@ -154,7 +171,7 @@ Mozu-Plugin/
 | `apps/example/fayan.js` | 发言统计 |
 | `apps/example/like.js` | 定时点赞：只有 `task`（按 cron 给目标 QQ 点赞） 没有 `rule` |
 | `apps/example/makeMessage.js` | 伪造聊天 |
-| `apps/example/chosenOne.js` | 天选之人：随机抽一个群成员禁言几秒（插件名就叫「天选之人」 原文件名为 `whois.js`） |
+| `apps/example/chosenOne.js` | 天选之人：随机抽一个群成员禁言几秒 `self_add_rate` 为 0–100 的数字 控制发起人自己中招的概率（插件名就叫「天选之人」 原文件名为 `whois.js`） |
 | `apps/groupAdmin/groupAdmin.js` | 官机群管：`#禁言` / `#解禁` / `#撤回` / `#针对撤回`（`#取消针对撤回`）/ `#解除全部禁言` / `#踢`（`#踢黑`） |
 | `apps/groupAdmin/message.js` | 不是 `plugin` 子类 只在文件顶层挂一个 `Bot.on('message')`：开着群管时把每条 QQBot 群消息的 `msg_idx` 与 `message_id` 写进 Redis 给 `#撤回` 用 zset 每群只保留最近 2000 条 |
 | `apps/groupAdmin/recallMessage.js` | 同样不是 `plugin` 子类 只挂 `Bot.on('message')`：开着群管时检查发信人是否在本群 `recallSbMsg` 名单里 命中就立刻撤回这条消息 |
@@ -184,7 +201,7 @@ Mozu-Plugin/
 | `groupAdmin/common.js` | `checkPermission(e, permission, role, isReply)`：同时校验操作者（主人 / 群主 / 群管）与机器人（是否群管理）权限 失败时直接回复原因 |
 | `groupAdmin/groupAdmin.js` | `GroupAdmin` 类：`getMuteList()` 读群禁言列表 `muteMembers(members)` 批量禁言（`time` 为 0 即解禁） `kickMembers(members, addBlack)` 批量踢人（成员可传 openid 数组 也可传 `{ member_openid }` 对象数组 内部会先取出 openid） `recallMsg(...ids)` 批量撤回 |
 | `ai/openai.js` | `aiAuditText()`：把用户文本丢给 OpenAI 兼容接口判断是否违规 |
-| `xiuxian/xiuxian.js` | 修仙核心：境界突破 修炼开采 闭关 切磋 双修 妖兽 秘境 储物袋 宗门 排行榜等 |
+| `xiuxian/xiuxian.js` | 修仙核心：境界突破 修炼开采 闭关 切磋 双修 妖兽 秘境 储物袋 宗门 排行榜等 另含 `rebindId()` `swapBindings()` 与原子 Lua 命令 `xiuxianRebindId` 处理 `换绑ID` 的映射校验和改写 |
 | `xiuxian/tools/xiuxianText.js` | 指令文案层 按 `commandHandlers` 与 `prefixHandlers` 分发并拼装 Markdown 由 `model/xiuxian/index.js` 统一 re-export 外部只从 `index.js` 引入 |
 | `xiuxian/button.js` | 拼装各种按钮组 |
 | `xiuxian/help.js` / `RegExp.js` | 指令清单与指令正则 |

@@ -191,7 +191,11 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | 字段 | 面板名称 | 含义 |
 | --- | --- | --- |
 | `example.chosenOne.enable` | 天选之人开关 | 是否允许 `天选之人` 指令随机禁言一个人 默认开 |
-| `example.chosenOne.self_add_rate` | 发起人概率 | 打开后发指令的人有约三成概率自己成为「幸运儿」（主人不受影响） |
+| `example.chosenOne.self_add_rate` | 发起人概率 | 发起人增加被选中概率（单位：%） 0–100 的数字 默认 `50` 填 50 约五成 0 仍有约 0.5% 100 才必中 主人发起时不受影响 |
+
+`self_add_rate` 在面板里是 `InputNumber` 最小 `0` 最大 `100` 占位提示「请输入概率」 不再是 `Switch`
+旧版本这里是布尔开关（旧默认 `true`） 旧值 `true` / `false` 不会自动迁移成数字 升级后要手动改成 0–100 的数字
+判定是 `Math.round(Math.random() * 100) <= self_add_rate` 详见 [发起人概率](/feature/chosenOne#发起人概率)
 
 功能用法见 [天选之人](/feature/chosenOne)
 注意它**需要机器人是群管理** 且只在 QQBot 适配器下生效

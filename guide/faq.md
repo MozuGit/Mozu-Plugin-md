@@ -13,6 +13,7 @@
 | 数据没了 | `backup/xiuxian/` 里的 `.mzb` 快照（旧版 `.json` 也能还原）+ 还原指令 |
 | 升级后管理台登录一直提示「密码错误」 | 强制刷新一次旧登录页 手写 64 位纯十六进制密码要用 `plain:` 前缀 |
 | 升级后修仙数据 / 管理台登录态不见了 | 旧版本忽略 `Redis.yaml` 的 `database` 一直连 DB0 新版本会真正按它选库 |
+| 升级后天选之人不再按以前概率选中发起人 | `self_add_rate` 已改成 0–100 的数字 旧布尔值需手动改 |
 
 ## 指令与功能
 
@@ -58,6 +59,16 @@ if (!['QQBot'].includes(e?.bot?.adapter?.name) || !Config.xiuxian.setting.enable
 
 如果开了 `forceSharp` 之后点了帮助按钮没反应 先按前面几条排查（适配器 总开关 群名单）
 要确认是不是指令本身的问题 手动发送 `#修炼` 复现一次最快
+:::
+
+::: details 天选之人怎么调整发起人自己中招的概率？
+
+`config/example/config/chosenOne.yaml` 的 `self_add_rate` 现在是 **0–100 的数字**（单位：%） 默认 `50`
+锅巴面板里对应「天选之人 → 发起人概率」 是一个最小 0 最大 100 的 `InputNumber`
+源码的判定是 `Math.round(Math.random() * 100) <= self_add_rate && !ev.isMaster`：填 50 约 50.5% 100 才必中 填 0 仍有约 0.5% 概率 主人始终不受影响
+
+旧版这一项是布尔开关 `true` / `false` 升级不会自动迁移 旧 YAML 里的 `true` 会被当作 `1` 比较（约 1.5%） `false` 被当作 `0`（约 0.5%） 所以升级后要手动改成数字 比如 `50`
+更完整的玩法与配置见[天选之人](/feature/chosenOne)
 :::
 
 ::: details 依赖装不上怎么办？

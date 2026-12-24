@@ -6,7 +6,7 @@
 | --- | --- |
 | 名称 | Mozu-Plugin（魔族陌插件） |
 | 作者 | [@MozuGit](https://github.com/MozuGit) |
-| 当前版本 | `v1.3.0`（`package.json` 的 `version` 字段 `model/Config/Version.js` 直接读取它） |
+| 当前版本 | `v2.0.0`（`package.json` 的 `version` 字段 `model/Config/Version.js` 直接读取它） |
 | 许可 | [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html) |
 | 仓库 | <https://github.com/MozuGit/Mozu-Plugin> |
 | 主页 | <https://mozumiao.com> |

@@ -69,7 +69,7 @@ export const SECTIONS: LlmsSectionConfig[] = [
       },
       {
         route: '/guide/update',
-        description: '指令更新与手动 git pull 升级前检查 卸载步骤 数据清理与备份还原',
+        description: '指令更新与手动 git pull 升级前检查 2.0.0 旧 JSON 备份迁移 卸载步骤 数据清理与备份还原',
       },
       {
         route: '/guide/faq',

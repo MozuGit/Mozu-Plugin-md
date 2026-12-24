@@ -223,7 +223,7 @@ self_add_rate: 50
 | `TextStyle` | `1` | 输出文本样式：`0` 普通文本 / `1` Markdown |
 | `priority` | `1000` | 指令优先级（数字越小优先级越大 **改后需重启**） |
 | `cronBackup` | `0 0 * * * *` | 修仙定时备份 cron（**改后需重启**） |
-| `maxBackupFile` | `10` | 修仙备份文件上限 超出后自动删除最旧的 |
+| `maxBackupFile` | `10` | 修仙备份文件上限 只统计 `.mzb` 旧版 `.json` 不计入 超出后自动删除最旧的 |
 | `contact.peerUid` | `u_KX6qPA4vv-EbmUhf0enyNg` | 联系主人的 QQUid（不是 QQ 号） |
 | `contact.peerName` | `魔族陌` | 联系主人的外显文本 |
 

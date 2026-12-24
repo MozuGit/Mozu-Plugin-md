@@ -63,7 +63,7 @@ pnpm install
 ```text
 ━━━━━━━━━━━━━━━━━━━━━━
 ┃ Mozu-Plugin 载入成功
-┃ 版本：v1.x.x
+┃ 版本：v2.x.x
 ┃ 陌陌の小窝：976719017
 ━━━━━━━━━━━━━━━━━━━━━━
 ```
@@ -124,13 +124,14 @@ git pull
 | GitCode | `https://gitcode.com/MozuGit/Mozu-Plugin` | <https://gitcode.com/MozuGit/Mozu-Plugin> |
 
 ::: danger 别用「删掉重装」来换源
-配置文件 `config/*/config/*.yaml` 和备份文件 `backup/xiuxian/*.mzb`（旧版为 `.json`） 都在插件目录里 且被 `.gitignore` 忽略（忽略范围是整个 `/backup/*`）
+配置文件 `config/*/config/*.yaml` 和备份文件 `backup/xiuxian/*.mzb` 都在插件目录里 且被 `.gitignore` 忽略（忽略范围是整个 `/backup/*`）
+2.0.0 起备份只认 `.mzb` 旧版 `.json` 不再支持 也不会被自动删除 确认不需要后可手动删
 删目录重装等于把它们一起删掉 修仙玩家数据虽然还在 Redis 但群黑白名单 端口 密码这些配置要重新填
 :::
 
 ::: tip 依赖拉不下来
 `pnpm install` 卡住或者报网络错误时 先确认用的是 pnpm 再考虑给包管理器换 registry 镜像（这是 pnpm 的通用用法 插件源码里没有任何安装脚本或镜像配置）
-`package.json` 的 `scripts` 里 `build` 是给管理台前端源码用的 `format` / `format:check` 是开发时的格式化检查 `backup:tool` 是备份文件工具（`inspect` / `dump` / `pack` / `verify` / `convert` 见[更新与卸载](/guide/update#备份与还原)） 普通用户都不需要跑
+`package.json` 的 `scripts` 里 `build` 是给管理台前端源码用的 `format` / `format:check` 是开发时的格式化检查 `backup:tool` 是备份文件工具（只有 `inspect` / `dump` / `verify` 见[更新与卸载](/guide/update#备份文件工具)） `dump` 导出的 JSON 仅供查看不能还原 普通用户都不需要跑
 :::
 
 ## 依赖说明

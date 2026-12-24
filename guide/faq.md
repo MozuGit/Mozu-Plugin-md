@@ -10,7 +10,8 @@
 | 锅巴面板里找不到这个插件 | 锅巴版本 `guoba.support.js` 插件是否载入失败 |
 | 管理台打不开 / 报端口占用 | 端口 `11451` 是否被占 `host` 探测 Redis 是否可用 |
 | 发言榜没数据 修仙不能用 | Redis 连接配置 |
-| 数据没了 | `backup/xiuxian/` 里的 `.mzb` 快照（旧版 `.json` 也能还原）+ 还原指令 |
+| 数据没了 | `backup/xiuxian/` 里的 `.mzb` 快照 + 还原指令 |
+| 升级后旧版 `.json` 备份看不到也还原不了 | 2.0.0 已移除旧 JSON 备份兼容 升级前用 1.3.0 转 `.mzb` 并 `verify` 见[升级前先看](/guide/update#升级前先看) |
 | 升级后管理台登录一直提示「密码错误」 | 强制刷新一次旧登录页 手写 64 位纯十六进制密码要用 `plain:` 前缀 |
 | 升级后修仙数据 / 管理台登录态不见了 | 旧版本忽略 `Redis.yaml` 的 `database` 一直连 DB0 新版本会真正按它选库 |
 | 升级后天选之人不再按以前概率选中发起人 | `self_add_rate` 已改成 0–100 的数字 旧布尔值需手动改 |
@@ -227,7 +228,7 @@ lsof -i:11451                    # Linux
 | 修仙玩家 宗门 背包 CDK 称号 | Redis 的 `Mozu:xiuxian:*` | 有备份文件就能还原 |
 | 发言统计（日/周/月榜 昵称缓存） | Redis 的 `Mozu:msg:*` `Mozu:username` | **不在备份范围内** 恢复不了 只能重新积累 |
 | 插件配置（开关 概率 端口 密码） | `config/*/config/*.yaml` | 可以从同目录的 `default/` 复制回来 或锅巴面板的「重置修仙配置」一键恢复修仙默认值 |
-| 备份文件本身 | 插件目录的 `backup/xiuxian/*.mzb`（旧版为 `.json`） | 删掉插件目录就一起没了 重要的话先拷出去 |
+| 备份文件本身 | 插件目录的 `backup/xiuxian/*.mzb` | 删掉插件目录就一起没了 重要的话先拷出去 |
 
 **用备份还原**（需要主人 + `QQBot` 适配器 + 修仙开关打开 + 群黑白名单通过）：
 
@@ -237,10 +238,10 @@ lsof -i:11451                    # Linux
 ```
 
 `还原` 要紧跟 `修仙备份` 不能加空格
-不带文件名时会列出 `backup/xiuxian/` 下的可还原文件（带点击按钮） 最多列 `maxBackupFile` 个（该值为 0 时不限制）
-备份是 `scripts/backup.js` 用 `Redis.scanStream` 扫 `Mozu:xiuxian:*` 写出的 MZB 二进制 默认带 XOR 混淆 想看内容用 `pnpm backup:tool dump` 导成 JSON
+不带文件名时会列出 `backup/xiuxian/` 下可还原的 `.mzb` 备份（带点击按钮） 最多列 `maxBackupFile` 个（该值为 0 时不限制） 旧版 `.json` 不在列表里
+备份是 `scripts/backup.js` 用 `Redis.scanStream` 扫 `Mozu:xiuxian:*` 写出的 MZB 二进制 默认带 XOR 混淆 想看内容用 `pnpm backup:tool dump` 导成 JSON 仅供查看 不能直接还原
 定时备份默认开启 cron 为 `0 0 * * * *`（六段式 每小时整点） 文件上限由 `maxBackupFile` 控制 默认保留 10 个 超出后按修改时间删最旧的 手动备份重名时自动追加 `-2` 这样的后缀
-旧版本留下的 `.json` 备份仍可直接还原 文件名可以带后缀也可以不带 同名时优先 `.mzb`
+2.0.0 起只认 `.mzb` 备份 文件名可以带 `.mzb` 后缀也可以不带 旧版 `.json` 不再列出 不能还原 不计入 `maxBackupFile` 不会自动迁移或删除 确认不需要可手动删掉 `backup/xiuxian/` 里的旧文件 升级前怎么迁移见[升级前先看](/guide/update#升级前先看)
 
 还原前会先把当前数据自动备份成 `pre-restore-<时间>.mzb` 安全快照 再走**全量**恢复：群指令与管理台都显式调用 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*', safetyBackupFile })` 先删掉 `Mozu:xiuxian:*` 中不在备份文件里的键 再写回备份内容 —— 拿旧备份还原等于回滚 此后的新数据会丢
 清理只作用于 `Mozu:` 前缀的键（`scripts/backup.js` 里先按 `isMozuKey()` 过滤再 `unlink`） **云崽自身或其它插件的 Redis 键不会被删**
@@ -248,19 +249,37 @@ lsof -i:11451                    # Linux
 安全快照会保留 并计入 `maxBackupFile` 的保留数量 已经生成安全快照时 还原成功与失败的回复都会给出快照文件名 重要操作前仍建议另存一份当前备份
 :::
 
-::: details 备份文件怎么看内容 / 换回 JSON？
+::: details 升级后旧版 .json 备份还能用吗？
+
+不能 2.0.0 已移除旧版 JSON 备份兼容 旧 `.json` 不会出现在 `#修仙备份还原` 与管理台的备份列表里 不能还原 不计入 `maxBackupFile` 不会自动迁移或删除 文件仍原样留在 `backup/xiuxian/` 可手动删除 目录里只有旧 `.json` 时 `#修仙备份还原` 会显示「暂无备份文件」
+
+升级前请留在 1.3.0（或带 `convert` 的旧版源码）完成迁移：
+
+| 步骤 | 操作 |
+| --- | --- |
+| 1 | 在插件目录执行 `pnpm backup:tool convert backup/xiuxian` 默认保留源 `.json` 转换成功并校验后想删源文件就改用 `pnpm backup:tool convert backup/xiuxian --delete` |
+| 2 | 用 `pnpm backup:tool verify backup/xiuxian/<文件名>.mzb` 逐个校验新生成的 `.mzb` |
+| 3 | 全部通过再升级 更新依赖并重启 |
+
+已经升级到 2.0.0 的用户：2.0.0 已删除 `convert` 与 `pack` 需要另取一份 1.3.0 源码 2.0.0 前最后一个 1.3.0 提交是 `d9d47c0` 可 `git clone https://github.com/MozuGit/Mozu-Plugin.git mozu-1.3.0` 后 `git -C mozu-1.3.0 checkout d9d47c0` 在它的目录里用旧版工具转换 2.0.0 的备份目录 例如 `pnpm backup:tool convert <2.0.0 插件目录>/backup/xiuxian --delete` 再用 `pnpm backup:tool verify <2.0.0 插件目录>/backup/xiuxian/<文件名>.mzb` 校验 生成的新 `.mzb` 2.0.0 即可识别
+旧 `.json` 也可以在升级前用 1.3.0 的 `#修仙备份还原 <文件名>` 还原 再发 `#修仙备份` 重新生成 `.mzb` 但还原是全量覆盖 会丢掉这份快照之后的新数据
+完整说明见[升级前先看](/guide/update#升级前先看)
+:::
+
+::: details 备份文件怎么看内容 / dump 的 JSON 能还原吗？
 
 `.mzb` 是二进制并做了 XOR 混淆 直接用文本编辑器打开只会看到乱码 用插件自带的工具解：
 
 | 目的 | 命令 |
 | --- | --- |
 | 看格式 记录数 类型分布 | `pnpm backup:tool inspect backup/xiuxian/<文件名>.mzb` |
-| 导出成 JSON | `pnpm backup:tool dump backup/xiuxian/<文件名>.mzb --pretty --out backup.json` |
+| 导出成 JSON 仅供查看 | `pnpm backup:tool dump backup/xiuxian/<文件名>.mzb --pretty --out backup.json` |
 | 校验文件是否损坏 | `pnpm backup:tool verify backup/xiuxian/<文件名>.mzb` |
-| 批量把旧 `.json` 转成 `.mzb` | `pnpm backup:tool convert backup/xiuxian` |
 
+2.0.0 的 `pnpm backup:tool` 只剩 `inspect` / `dump` / `verify` `pack` 与 `convert` 已删除
+`dump` 导出的 JSON 只供查看 不能当作备份还原 备份只认 `.mzb`
+旧版 `.json` 需在升级前用 1.3.0 的 `pnpm backup:tool convert backup/xiuxian --delete` 转 `.mzb` 并 `verify` 详见[升级前先看](/guide/update#升级前先看)
 完整说明见[备份文件工具](/guide/update#备份文件工具)
-旧版 `.json` 备份不用转换也能直接还原 只是新产生的备份都是 `.mzb`
 :::
 
 还有问题 就先翻一遍[更新与卸载](/guide/update)里的数据与键位说明 或者到 <https://github.com/MozuGit/Mozu-Plugin/issues> 反馈 附上启动日志与报错原文

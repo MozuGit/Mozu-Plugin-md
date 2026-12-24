@@ -212,20 +212,21 @@ redis-cli --scan --pattern "Mozu:panel:token:*" | xargs -r redis-cli DEL
 
 | 项目 | 说明 |
 | --- | --- |
-| 位置 | 插件目录下的 `backup/xiuxian/` 文件名形如 `2026-01-01_12-00.mzb`（时间戳里的 `:` 已改为 `-` 因为冒号在 Windows 文件名里非法） 旧版本留下的备份是 `.json` |
+| 位置 | 插件目录下的 `backup/xiuxian/` 文件名形如 `2026-01-01_12-00.mzb`（时间戳里的 `:` 已改为 `-` 因为冒号在 Windows 文件名里非法） |
+| 旧版 `.json` | 2.0.0 起不再支持 仍可能留在 `backup/xiuxian/` 里 不会出现在备份列表 不能还原 不计入 `maxBackupFile` 也不会被自动删除 确认不需要后可以手动删 它仍是明文敏感数据 |
 | 文件名清洗 | 自定义文件名会先过 `scripts/backupFiles.js` 的 `safeBackupName()`：剥掉路径分隔符与 `: * ? " < > \|` 控制字符 去掉开头的点与结尾的 `.` 和空格 再强制用 `.mzb` 后缀 避免写出 `backup/xiuxian/` 之外 与已有文件同名时自动追加 `-2` `-3` 等后缀 不覆盖旧备份 |
 | 目录 | `scripts/backup.js` 备份前会 `mkdirSync(..., { recursive: true })` 自动创建目录 删掉 `backup/` 后不用手动重建 |
 | 产生方式 | 管理台「修仙备份」页手动备份 群里的修仙备份指令 以及 `setting.yaml` 的 `cronBackup` 定时任务（默认 `0 0 * * * *` 每小时一次） 每次还原前还会自动生成一份 `pre-restore-<时间>.mzb` 安全快照 |
-| 格式 | MZB v1 二进制：24 字节头部（`MOZUBK` 魔数 版本 标志 创建时间 6 字节混淆盐）+ 记录区 + 16 字节尾部（payload 的 CRC32 记录数 `MZEND`） 默认对 payload 做 XOR 混淆 **这是混淆不是加密** 拿到文件的人照样能用 `pnpm backup:tool dump` 解出明文 所以不能当密文保管 |
+| 格式 | MZB v1 二进制：24 字节头部（`MOZUBK` 魔数 版本 标志 创建时间 6 字节混淆盐）+ 记录区 + 16 字节尾部（payload 的 CRC32 记录数 `MZEND`） 默认对 payload 做 XOR 混淆 **这是混淆不是加密** 拿到文件的人照样能用 `pnpm backup:tool dump` 解出明文（导出的 JSON 仅供查看 不能还原） 所以不能当密文保管 |
 | 内容 | `scripts/backup.js` 的 `backupKeys('Mozu:xiuxian:*', filePath)` 把匹配的 Redis 键整批导出（只导出 `Mozu:` 前缀的键） 包含玩家（修为 灵石 境界 性别 称号列表 灵根） 宗门 兑换码及使用记录等 |
-| 保留数量 | 由 `setting.yaml` 的 `maxBackupFile` 控制（默认 10） 超出后按文件修改时间删最旧的（旧版 `.json` 与 `pre-restore-*` 快照也计入） |
+| 保留数量 | 由 `setting.yaml` 的 `maxBackupFile` 控制（默认 10） 只统计 `.mzb` 超出后按文件修改时间删最旧的（`pre-restore-*` 快照也计入） |
 | 敏感性 | 它是一份完整的修仙数据快照 等同于玩家数据本身：里面可能有 QQ/openid 与领奖记录 **不要放进公开仓库 网盘公共目录或随插件包一起发给别人**（`.gitignore` 里的 `/backup/*` 只能防止误提交 防不了你手动压缩上传） |
-| 还原的范围 | 还原走 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*', safetyBackupFile })`（群指令与管理台都是显式传参） `.mzb` 与旧版 `.json` 都支持：先自动备份当前 `Mozu:xiuxian:*` 为 `pre-restore-*.mzb` 再删除备份里没有的键并写回备份内容 用旧备份还原 = 回滚并丢弃此后的新数据 空备份 存在不匹配 `Mozu:xiuxian:*` 的 key 记录类型/值/TTL 非法都会直接拒绝还原 |
+| 还原的范围 | 还原走 `restoreKeys(filePath, { purge: true, pattern: 'Mozu:xiuxian:*', safetyBackupFile })`（群指令与管理台都是显式传参） 只支持 `.mzb`：先自动备份当前 `Mozu:xiuxian:*` 为 `pre-restore-*.mzb` 再删除备份里没有的键并写回备份内容 用较早的备份还原 = 回滚并丢弃此后的新数据 空备份 存在不匹配 `Mozu:xiuxian:*` 的 key 记录类型/值/TTL 非法都会直接拒绝还原 |
 | 影响边界 | 清理阶段只删匹配本次 `pattern` 且不在备份里的键 也就是**只有 `Mozu:xiuxian:*` 可能被删 不会波及其他插件或云崽自身的 Redis 键** `scripts/backup.js` 的 `isMozuPattern()` 会拒绝不以 `Mozu:` 开头的 `pattern` 备份里的 key 还必须匹配本次传入的 `pattern` 否则拒绝执行并打印告警 |
 
 ::: warning 混淆不等于加密
 `.mzb` 的 XOR 只挡住 `strings` 与文本编辑器 不是密码学保护
-`pnpm backup:tool dump` 不需要任何密钥就能把记录导成 JSON
+`pnpm backup:tool dump` 不需要任何密钥就能把记录导成 JSON 这份 JSON 仅供查看 不能还原
 请把备份文件当成明文玩家数据来保管 该脱敏就脱敏
 :::
 

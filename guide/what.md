@@ -7,7 +7,7 @@
 | 项目 | 值 | 来源 |
 | --- | --- | --- |
 | 包名 | `Mozu-Plugin` | `package.json` 的 `name` |
-| 版本 | `1.3.0` | `package.json` 的 `version` 由 `model/Config/Version.js` 的 `Plugin_Version` 读取 |
+| 版本 | `2.0.0` | `package.json` 的 `version` 由 `model/Config/Version.js` 的 `Plugin_Version` 读取 |
 | 作者 | `@MozuGit` | `package.json` 的 `author` |
 | 许可 | `GPL-3.0-or-later` | `package.json` 的 `license` |
 | 主页 | <https://mozumiao.com> | `package.json` 的 `homepage` |

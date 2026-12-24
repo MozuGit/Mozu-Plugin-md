@@ -7,22 +7,48 @@
 
 ## 当前版本
 
-**v1.3.0**
+**v2.0.0**
 
 这个值来自仓库根目录 `package.json` 的 `version` 字段
 `model/Config/Version.js` 读取它并暴露为 `Version.Plugin_Version` 启动日志 管理台「关于」页用的都是同一个值
 所以升级后只要 `package.json` 变了 版本号就会跟着变
 
-## 1.3.0 发布后合入的改动（2026-12）
+## 2.0.0 的主要变化（2026-12）
 
-版本号仍是 `1.3.0` 但 `main` 分支在发布后又合入了多批改动 备份格式 管理台外观与群管 面板安全与数据稳定性 `换绑ID` 天选之人概率与 PR 检查都有变化
-升级流程仍是拉代码 重装依赖 重启 旧的 `.json` 备份不用转换 下面三件事要先确认
+`2.0.0` 包含 `1.3.0` 发布后到 2026-12 合入的全部改动：备份格式 管理台外观与群管 面板安全与数据稳定性 `换绑ID` 天选之人概率与 PR 检查
+主版本从 `1.3.0` 升到 `2.0.0` 是因为备份兼容性移除 旧版 `.json` 备份在 2.0.0 已不再支持
+升级流程仍是拉代码 重装依赖 重启 但下面四件事要先确认
 
-::: danger 升级前必须先处理三件事
-1. **Redis 库号现在会真正生效**：旧版本忽略 `Redis.yaml` 的 `database` 一直连 DB0 如果那里填了非 0 值 升级后会切到那个库 旧数据看起来全部消失 请先把 `database` 改回 `0` 或者把原 DB0 里的 `Mozu:*` 数据迁移到目标库 再启动
-2. **管理台密码协议改为 scrypt**：升级后强制刷新一次旧登录页 旧缓存页面提交的 SHA-256 摘要会被当成错误密码 手写的明文如果恰好是 64 位纯十六进制 要改写成 `plain:<密码>`
-3. **天选之人 `self_add_rate` 已改成数字**：旧版的布尔开关 `true` / `false` 不会自动迁移 在新判定里分别只会按 `1` / `0` 参与比较 几乎不再触发「发起人自己中招」（约 1.5% / 0.5%） 升级后请在 `config/example/config/chosenOne.yaml` 或锅巴面板把它改成 0–100 的数字
+::: danger 升级前必须先处理四件事
+1. **旧版 `.json` 备份在 2.0.0 已不能还原**：2.0.0 只认 `.mzb` 旧 `.json` 不再出现在备份列表 不能被还原 也不计入 `maxBackupFile` 存量文件不会自动迁移或删除 升级前先留在 `1.3.0` 在插件目录执行 `pnpm backup:tool convert backup/xiuxian --delete` 转成 `.mzb` 再用 `pnpm backup:tool verify backup/xiuxian/<文件名>.mzb` 验证 确认通过再升级 想保留源文件可先不加 `--delete` 已经升级到 2.0.0 的用户要用旧版 `1.3.0` 源码里的工具转换 `convert` 在 2.0.0 上已不存在 详见[升级前先看](/guide/update#升级前先看)
+2. **Redis 库号现在会真正生效**：旧版本忽略 `Redis.yaml` 的 `database` 一直连 DB0 如果那里填了非 0 值 升级后会切到那个库 旧数据看起来全部消失 请先把 `database` 改回 `0` 或者把原 DB0 里的 `Mozu:*` 数据迁移到目标库 再启动
+3. **管理台密码协议改为 scrypt**：升级后强制刷新一次旧登录页 旧缓存页面提交的 SHA-256 摘要会被当成错误密码 手写的明文如果恰好是 64 位纯十六进制 要改写成 `plain:<密码>`
+4. **天选之人 `self_add_rate` 已改成数字**：旧版的布尔开关 `true` / `false` 不会自动迁移 在新判定里分别只会按 `1` / `0` 参与比较 几乎不再触发「发起人自己中招」（约 1.5% / 0.5%） 升级后请在 `config/example/config/chosenOne.yaml` 或锅巴面板把它改成 0–100 的数字
 :::
+
+### 2026-12-23 移除旧版 JSON 备份兼容
+
+`refactor(backup)!: 移除旧版 JSON 备份兼容` 是一次破坏性变更 版本号从 `1.3.0` 升到 `2.0.0`
+备份自此只认 `.mzb` 此前对旧版 `.json` 的兼容已全部移除
+
+| 变化 | 说明 |
+| --- | --- |
+| 只认 `.mzb` | `restoreKeys()` 与 `backup-tool.js` 只按 `.mzb` 解码 直接调用 `restoreKeys()` 或把非 `.mzb` 内容交给 `backup-tool` 时会报「文件头不匹配：不是 .mzb 备份文件」 从 `#修仙备份还原` 或管理台列表访问旧 `.json` 时则是「文件不存在」/ 不显示 `scripts/backupFiles.js` 的 `BACKUP_EXTENSIONS` 也只剩 `.mzb` |
+| 已有 `.mzb` 不受影响 | MZB v1 的格式与解析逻辑没有变化 1.3.0 生成的 `.mzb` 备份与 `pre-restore-*` 安全快照继续能列出 校验 还原 |
+| 列表与保留 | 旧 `.json` 不再出现在管理台备份列表与 `#修仙备份还原` 列表 不能被还原 也不计入 `maxBackupFile` 保留数量 也不会被自动删除 确认不需要后可手动删 |
+| 删除 `backupJson.js` | 旧版 JSON 解析模块 `scripts/backupJson.js` 已删除 `restoreKeys()` 与 `backup-tool.js` 不再引用它 |
+| 备份工具精简 | `pnpm backup:tool` 只剩 `inspect` / `dump` / `verify` `pack` 与 `convert` 已删除 不能再把 JSON 打包成 `.mzb` `dump` 导出的 JSON 仅供查看 不能还原 |
+| 不自动迁移 | 2.0.0 会忽略存量 `.json` 它们仍留在 `backup/xiuxian/` 不会自动转换 也不会自动删除 |
+
+升级到 2.0.0 之前先留在 `1.3.0` 完成迁移：
+
+1. 在插件目录转换旧备份：`pnpm backup:tool convert backup/xiuxian --delete` 想先保留源文件可以暂时不加 `--delete`
+2. 转换后逐个验证：`pnpm backup:tool verify backup/xiuxian/<文件名>.mzb`
+3. 确认通过后再拉代码升级到 `2.0.0`
+
+已经升级到 `2.0.0` 的用户 `convert` 已不存在 要另取一份完整的旧版 `1.3.0` 源码并用其中的备份工具转换 2.0.0 前最后一个 1.3.0 提交是 `d9d47c0` 可以 `git clone https://github.com/MozuGit/Mozu-Plugin.git mozu-1.3.0` 后 `git -C mozu-1.3.0 checkout d9d47c0`
+也可以先在 `1.3.0` 里用 `#修仙备份还原 <文件名>` 还原旧 `.json` 再发一次 `#修仙备份` 重新生成 `.mzb`（还原会全量覆盖 丢掉这份快照之后的新数据）
+完整步骤见[升级前先看](/guide/update#升级前先看)
 
 ### 2026-12-22 换绑ID 天选之人与 PR 检查
 
@@ -87,7 +113,7 @@
 | 备份重名 | 手动 定时与管理台备份在文件名冲突时自动追加 `-2` `-3` 等后缀 文件以独占方式创建 不再覆盖已有备份 |
 | 还原安全快照 | 群指令与管理台还原前都会先生成 `pre-restore-<时间>.mzb` 安全快照 生成失败就中止还原 成功后保留并在回复或响应里给出文件名 |
 | 还原更严格 | 空备份 含不匹配本次 `pattern` 的 key 记录类型 值格式或 TTL 非法的备份会被拒绝 重复 key 按最后一条还原并打警告 写入改为检查每条 pipeline 结果 |
-| 备份工具 | 旧版 JSON 解析提取到 `scripts/backupJson.js` 修复逗号时不再误改字符串里的逗号 `inspect` / `verify` 遇到未写入校验值的文件会显示「未启用 CRC」 `convert --delete` 只在 `.mzb` 写盘成功后才删源 `.json` |
+| 备份工具 | `inspect` / `verify` 遇到未写入校验值的文件会显示「未启用 CRC」 旧版 JSON 解析与 `pack` / `convert` 在 2.0.0 已移除 只剩 `inspect` / `dump` / `verify` |
 | 兑换码并发保护 | 生成 删除 使用兑换码加 Redis 互斥锁并使用 `MULTI` 原子写入使用记录与玩家奖励 抢锁超时返回「兑换码操作太频繁 请稍后再试」 |
 | 群管消息索引 | `message_id` zset 每群只保留最近 2000 条 并避免同一毫秒内写入互相覆盖 `message_id_map` hash 仍会持续增长 |
 
@@ -115,10 +141,10 @@
 | --- | --- |
 | 新格式 | 备份从 JSON 数组改成 MZB v1 二进制（24 字节 `MOZUBK` 头 + 记录 + CRC32 尾） 默认文件名 `<年-月-日_时-分>.mzb` |
 | XOR 混淆 | payload 用 6 字节随机 nonce 生成的密钥流做 XOR **只防止 `strings` 与文本编辑器直接读懂 不是加密** 拿到文件就能用 `pnpm backup:tool dump` 解出明文 |
-| 旧备份兼容 | `restoreKeys()` 先看文件头 旧版 `.json` 仍能列出并直接还原 文件名可以带后缀也可以不带 同名时优先 `.mzb` |
-| 保留策略 | `maxBackupFile` 改成按文件修改时间保留最近 N 个（旧版 `.json` 也计入） 备份清单同样只列最近 N 个 |
+| 旧备份兼容（2.0.0 已移除） | 2.0.0 之前 `restoreKeys()` 先看文件头 旧版 `.json` 仍能列出并直接还原 文件名可以带后缀也可以不带 同名时优先 `.mzb` 2.0.0 起只认 `.mzb` 见 2026-12-23 小节 |
+| 保留策略 | `maxBackupFile` 改成按文件修改时间保留最近 N 个 备份清单同样只列最近 N 个 2.0.0 起只统计 `.mzb` 旧版 `.json` 不计入 |
 | 忽略范围 | `.gitignore` 的备份忽略范围从 `/backup/xiuxian/*` 扩大成 `/backup/*` |
-| 新增工具 | 新增 `scripts/mzb.js` `scripts/backupFiles.js` `scripts/backup-tool.js` 与 `pnpm backup:tool` 脚本 支持 `inspect` / `dump` / `pack` / `verify` / `convert` 见[备份文件工具](/guide/update#备份文件工具) |
+| 新增工具 | 新增 `scripts/mzb.js` `scripts/backupFiles.js` `scripts/backup-tool.js` 与 `pnpm backup:tool` 脚本 2.0.0 起只保留 `inspect` / `dump` / `verify` 见[备份文件工具](/guide/update#备份文件工具) |
 
 ### 管理台
 
@@ -154,19 +180,19 @@
 
 - `model/xiuxian/index.js` 统一 re-export `xiuxianText` 外部改成 `import { RegExp, xiuxianText } from '../../model/xiuxian/index.js'`
 - 新增 `apps/groupAdmin/recallMessage.js`（针对撤回的消息监听） 删除 `web/src/composables/useGlassPointer.js`（指针高光随琉璃拟态一起移除）
-- 2026-12-16 新增 `lib/password.js` 与 `scripts/backupJson.js` 并把 `lib/Redis.js` 的 ioredis 选项从 `database` 改为 `db`
+- 2026-12-16 新增 `lib/password.js` 并把 `lib/Redis.js` 的 ioredis 选项从 `database` 改为 `db` `scripts/backupJson.js` 已在 2.0.0 删除
 - 换行统一为 LF `.vscode/settings.json` 开启保存时自动格式化 `.prettierignore` 忽略 `pnpm-lock.yaml` 与 `pnpm-workspace.yaml`
 
 ::: tip 备份升级提示
-1. 备份文件变成 `.mzb` 二进制 想看内容或转回 JSON 用 `pnpm backup:tool dump`
-2. 旧的 `.json` 备份**不用转换**也能直接还原 别把它删了
+1. 2.0.0 只认 `.mzb` 升级前先在 `1.3.0` 里用 `pnpm backup:tool convert backup/xiuxian --delete` 转换旧 `.json` 再用 `pnpm backup:tool verify` 验证 详见[升级前先看](/guide/update#升级前先看)
+2. `pnpm backup:tool dump` 导出的 JSON 仅供查看 不能还原
 3. 还原前会自动生成 `pre-restore-*.mzb` 安全快照 它同样计入 `maxBackupFile` 的保留数量
 :::
 
 ## 1.3.0 的主要变化
 
-版本号仍是 `1.3.0` 但发布后又合入了一批修复 重心在内置管理台的安全性上
-下面记录的是这批较早合入的改动 最新的升级注意事项以上面的 2026-12-22 小节为准
+1.3.0 发布后又合入了一批较早的修复 重心在内置管理台的安全性上
+下面记录的是这批较早合入的改动 它们已随 2.0.0 一起发布 最新的升级注意事项以上面的 2026-12-23 小节与顶部升级前提示为准
 
 ### 管理台（影响最大）
 
@@ -269,16 +295,18 @@ e.group.recallMsg(...message_id)
 
 ## 版本号怎么读
 
-版本号遵循 `主版本.次版本.修订号` 当前 `1.3.0` 是正式版本号
+版本号遵循 `主版本.次版本.修订号` 当前 `2.0.0` 是正式版本号
 
-- 数字部分变化代表功能与结构的实际变更 越大越新
+- **主版本升级代表不兼容变更**：这次 `2.0.0` 移除的是旧版 `.json` 备份兼容 升级前需先按[升级前先看](/guide/update#升级前先看)完成迁移
+- 次版本与修订号变化代表功能与结构的实际变更 越大越新
 - 若版本号带 `-beta.N` 之类的后缀 说明是**预发布版本** 管理台「关于」页会据此把状态标成「测试版」 远端版本更高时标「可更新」 完全一致时标「最新版」
 - 想确认自己跑的是正式版还是测试版 看 `package.json` 的 `version` 有没有后缀即可
 
 ## 升级前的准备
 
+- **先检查旧版 `.json` 备份**：2.0.0 只认 `.mzb` 如果 `backup/xiuxian/` 里还有旧 `.json` 请先留在 `1.3.0` 在插件目录用 `pnpm backup:tool convert backup/xiuxian --delete` 转换 再用 `pnpm backup:tool verify backup/xiuxian/<文件名>.mzb` 验证 确认通过后再升级 已经升级的用户要用旧版 `1.3.0` 源码里的工具转换 2.0.0 不会自动迁移或删除存量 `.json` 确认不需要后可手动删 详见[升级前先看](/guide/update#升级前先看)
 - 备份配置：复制一份 `config/` 目录（尤其是 `config/xiuxian/config/` 那里是修仙的实际数据）
-- 备份玩家数据：管理台「修仙备份」页或群内备份指令会把 `Mozu:xiuxian:*` 导出成 `.mzb`（旧版为 `.json`） 升级前跑一次更放心
+- 备份玩家数据：管理台「修仙备份」页或群内备份指令会把 `Mozu:xiuxian:*` 导出成 `.mzb` 升级前跑一次更放心 旧 `.json` 也可以先在 `1.3.0` 里用 `#修仙备份还原 <文件名>` 还原 再 `#修仙备份` 生成新的 `.mzb`（还原会全量覆盖 丢掉这份快照之后的新数据）
 - 记下当前版本号 方便升级出问题时回退对比
 - 抄一份 `config/panel/config/login.yaml` 的 `host` / `port` 并记下是否启用了两步验证
   `password` 可能已经是 scrypt 哈希 也可能是手写明文或旧摘要 只要记得原始密码即可
@@ -287,6 +315,7 @@ e.group.recallMsg(...message_id)
 ## 如何更新
 
 插件内置了更新指令 需要**主人权限**（`apps/update.js` 里会检查 `e.isMaster`） 实际动作交给 Yunzai 的更新模块执行
+从 `1.3.0` 升级到 `2.0.0` 前请先按[升级前先看](/guide/update#升级前先看)迁移旧版 `.json` 备份
 
 | 指令 | 作用 |
 | --- | --- |
@@ -306,14 +335,15 @@ e.group.recallMsg(...message_id)
 
 ## 更新后的自检
 
-1. 看启动日志：确认出现 `┃ Mozu-Plugin 载入成功` 与新的版本号 且没有 `载入插件错误：<文件路径>`
+1. 看启动日志：确认出现 `┃ Mozu-Plugin 载入成功` 与新的版本号 `2.0.0` 且没有 `载入插件错误：<文件路径>`
    然后确认 `trustProxy` 与实际部署一致（挂了代理就改成 `1` 或 `2`）
    如果日志里出现 `[魔族陌面版] 未配置 trustProxy` 的黄色警告 说明这一项被清空了 需要补上
    如果日志里出现 `[Mozu-Plugin][Redis] 当前连接 Redis DB<n>` 说明 `database` 非 0 请确认旧数据是否已经迁移
-2. **强制刷新一次登录页**再登录管理台 进「关于」页：版本显示应与 `package.json` 一致 状态为「最新版」
+2. **强制刷新一次登录页**再登录管理台 进「关于」页：版本应显示 `2.0.0` 与 `package.json` 一致 状态为「最新版」
 3. 打开锅巴面板：确认各功能 schema 正常加载（「魔族陌面版」分组里应能看到「反代/CDN 信任」） 改一个开关保存后能写回 yaml
 4. 群里发一条 `#发言榜` 之类的轻量指令 确认消息链路正常
    有 QQBot 适配器的话再发一条 `#修仙帮助` 确认帮助页与「联系主人」入口正常
+5. 检查 `backup/xiuxian/` 与备份列表：2.0.0 只认 `.mzb` 旧的 `.json` 不会出现在列表里也不能还原 也不会被自动删除 确认不需要后可以手动删 还没迁移的要用旧版 `1.3.0` 源码里的工具转换
 
 出问题时的排查思路见 [常见问题](/guide/faq) 与 [新增功能模块](/develop/module)
 

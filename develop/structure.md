@@ -77,10 +77,9 @@ Mozu-Plugin/
 │       ├── styles/        # 全局样式（liquid-glass 主题变量、appearance 动效、page 分区页骨架）
 │       └── views/settings/    # 设置子页（appearance.vue 外观、security.vue 安全）
 ├── scripts/
-│   ├── backup.js          # 离线 Redis 备份 / 还原（写入 .mzb 兼容旧 .json）
+│   ├── backup.js          # 离线 Redis 备份 / 还原（只认 .mzb）
 │   ├── backupFiles.js     # 备份文件名清洗 / 列表 / 解析 / 裁剪 / 重名后缀
-│   ├── backupJson.js      # 旧版 JSON 备份解析与字符串感知的逗号修复
-│   ├── backup-tool.js     # 命令行工具：inspect / dump / pack / verify / convert
+│   ├── backup-tool.js     # 命令行工具：inspect / dump / verify
 │   └── mzb.js             # MZB 二进制格式编解码（CRC32 + XOR 混淆）
 ├── server/
 │   ├── index.js           # Express 入口（监听 0.0.0.0，端口取自 login.yaml）
@@ -250,17 +249,17 @@ Mozu-Plugin/
 
 `scripts/backup.js` 是通用的 Redis 备份 / 还原工具 **只认 `Mozu:` 前缀的键**：`backupKeys(pattern, file)` 用 `scanStream` 遍历匹配的键 按 string / hash / list / set / zset 分别取值 写成 `.mzb` 二进制（pattern 不以 `Mozu:` 开头会告警并返回 `null` 扫描到的非 `Mozu:` 键也会被过滤掉）
 `restoreKeys(file, options)` 反向写回 `pattern` 默认是 `Mozu:*` 非法 pattern 与备份文件里带非 `Mozu:` 前缀或不匹配本次 pattern 的 key 都会被拒绝 开启 `purge` 时清理的是「匹配 pattern 带 `Mozu:` 前缀 又不在备份里」的键——**云崽自身的 Redis 键不会被删**
-读文件时先看魔数 是 `MOZUBK` 就走 MZB 解码 否则按旧版 JSON 数组解析 所以旧备份仍能直接还原 还原前会校验记录类型 值格式 记录数 TTL 与 key 是否匹配 空备份直接拒绝
+读文件时只按 `.mzb` 解码 不是 `.mzb` 的文件会被拒绝 还原前会校验记录类型 值格式 记录数 TTL 与 key 是否匹配 空备份直接拒绝
 `options.safetyBackupFile` 有值时先在写入前把当前 `pattern` 数据另存为一份备份 生成失败会中止还原 已被业务层的统一流程调用
 修仙备份模块就是调它来处理 `Mozu:xiuxian:*` 的 还原时显式传 `{ purge: true, pattern: 'Mozu:xiuxian:*', safetyBackupFile }`
+备份列表与保留数量只看 `.mzb` 旧 `.json` 不会列出 不能还原 不计入 `maxBackupFile` 也不会被自动删除 确认不需要后可以手动删
 
 | 文件 | 说明 |
 | --- | --- |
-| `scripts/backup.js` | Redis 键与 `.mzb` / 旧版 `.json` 之间的转换 导出 `backupKeys` / `restoreKeys` 写入用独占创建 备份与还原都会校验 key 前缀与 pattern |
-| `scripts/backupFiles.js` | `safeBackupName()` 清洗文件名（去掉开头的点与结尾空格） `resolveUniqueBackupName()` 为重名文件追加 `-2` 等后缀 `listBackupFiles()` 按修改时间列目录 `resolveBackupFile()` 解析文件名 `pruneBackupFiles()` 按修改时间保留最近 N 个 |
-| `scripts/backupJson.js` | 旧版 JSON 备份解析：补齐外层数组括号 在字符串外修复多余逗号 空内容与非法 JSON 会抛出清晰错误 供 `backup.js` 与 `backup-tool.js` 共用 |
+| `scripts/backup.js` | Redis 键与 `.mzb` 之间的转换 导出 `backupKeys` / `restoreKeys` 写入用独占创建 备份与还原都会校验 key 前缀与 pattern 只认 `.mzb` |
+| `scripts/backupFiles.js` | 只认 `.mzb`：`safeBackupName()` 清洗文件名（去掉开头的点与结尾空格） `resolveUniqueBackupName()` 为重名文件追加 `-2` 等后缀 `listBackupFiles()` 按修改时间列目录 `resolveBackupFile()` 解析文件名 `pruneBackupFiles()` 按修改时间保留最近 N 个 旧 `.json` 不在列表里 也不计入保留数量 |
 | `scripts/mzb.js` | MZB v1 格式：24 字节头 `MOZUBK` + varuint 记录 + 16 字节尾（CRC32 记录数 `MZEND`） xorshift32 密钥流做 XOR 混淆 只依赖 `node:fs` / `node:stream` / `node:crypto` 写入文件时支持独占创建 6 字节 nonce 会归一化 |
-| `scripts/backup-tool.js` | 不连 Redis 的命令行工具 支持 `inspect` / `dump` / `pack` / `verify` / `convert` 用 `pnpm backup:tool` 调用 说明见[更新与卸载](/guide/update#备份文件工具) |
+| `scripts/backup-tool.js` | 不连 Redis 的命令行工具 只有 `inspect` / `dump` / `verify` 三个命令 用 `pnpm backup:tool` 调用 `dump` 导出的 JSON 仅供查看不能还原 说明见[更新与卸载](/guide/update#备份文件工具) |
 
 ## server/ —— Express 后端
 

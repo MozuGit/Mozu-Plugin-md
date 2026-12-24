@@ -3,7 +3,7 @@
 这一页是整站地图：按栏目列全所有页面 并给出一条「装好就能玩」的最短路径
 如果你刚接触这个插件 从下面的**第一次使用的最短路径**开始看就行
 
-Mozu-Plugin 是适用于 [TRSS-Yunzai](https://github.com/TimeRainStarSky/Yunzai) 的**自用**机器人娱乐插件 作者 [@MozuGit](https://github.com/MozuGit) 当前版本 `1.3.0` 以 GPL-3.0 许可发布
+Mozu-Plugin 是适用于 [TRSS-Yunzai](https://github.com/TimeRainStarSky/Yunzai) 的**自用**机器人娱乐插件 作者 [@MozuGit](https://github.com/MozuGit) 当前版本 `2.0.0` 以 GPL-3.0 许可发布
 
 ## 全部页面
 
@@ -12,7 +12,7 @@ Mozu-Plugin 是适用于 [TRSS-Yunzai](https://github.com/TimeRainStarSky/Yunzai
 | 快速开始 | [目录导航](/guide/) | 本页：整站地图与最短上手路径 |
 | 快速开始 | [魔族陌插件](/guide/what) | 插件定位 功能模块 目录分层 运行前提与免责说明 |
 | 快速开始 | [安装](/guide/install) | 克隆到 `./plugins/Mozu-Plugin` 安装依赖 重启后怎么确认载入成功 |
-| 快速开始 | [更新与卸载](/guide/update) | 指令更新与手动更新 升级前检查 卸载步骤 数据清理与备份还原 |
+| 快速开始 | [更新与卸载](/guide/update) | 指令更新与手动更新 升级前检查（含 2.0.0 旧 JSON 备份迁移） 卸载步骤 数据清理与备份还原 |
 | 快速开始 | [常见问题](/guide/faq) | 指令没反应 依赖装不上 面板看不到插件 管理台与 Redis 排错 |
 | 功能 | [魔族陌修仙](/feature/xiuxian) | 修炼 突破 闭关 切磋 双修 宗门 妖兽 秘境 灵根 兑换码 换绑ID 等玩法与指令表 |
 | 功能 | [伪造聊天](/feature/make-message) | `#伪造聊天` 与 `#伪造复读` 的语法 图片与时间戳写法 |

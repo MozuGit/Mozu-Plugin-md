@@ -105,7 +105,7 @@ Mozu-Plugin 只提供「接入面板」所需的几个文件 不包含锅巴面�
 | 修仙基础设置 | `xiuxian.setting.enable` | 修仙全局开关 |
 | 修仙基础设置 | `xiuxian.setting.priority` | 指令优先级 数字越小优先级越大（改后需重启） |
 | 修仙基础设置 | `xiuxian.setting.cronBackup` | 定时备份 cron 默认 `0 0 * * * *`（改后需重启） |
-| 修仙基础设置 | `xiuxian.setting.maxBackupFile` | 修仙备份文件上限 超出自动删除旧文件 |
+| 修仙基础设置 | `xiuxian.setting.maxBackupFile` | 修仙备份文件上限 只统计 `.mzb` 旧版 `.json` 不计入 超出自动删除旧文件 |
 | 修仙基础设置 | `xiuxian.setting.contact.peerUid` | QQUid（注意：是 QQUid 不是 QQ 号） |
 | 修仙基础设置 | `xiuxian.setting.contact.peerName` | 外显文本 |
 | 修仙基础设置 | `xiuxian.setting.master_no_cd` | 主人不受冷却限制 |

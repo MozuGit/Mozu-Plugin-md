@@ -109,7 +109,7 @@ const rule = `${prefix}(?:<@.*?>\\s*)*(${sources.join('|')})(?:\\s*<@.*?>)*\\s*$
 | `contact.peerUid` | 旧版「联系主人」的 QQ Uid（不是 QQ 号） **1.3.0 起帮助页不再读它**：`apps/xiuxian/help.js` 改成固定跳转 QQ `3343712589` 这两项已成为「只写不读」的遗留配置 | `u_KX6qPA4vv-EbmUhf0enyNg` |
 | `contact.peerName` | 旧版「联系主人」的显示文本 同上 改动不再有任何效果 | `魔族陌` |
 
-备份文件默认是 `.mzb` 二进制（带 XOR 混淆 不是加密） 旧版 `.json` 仍可直接还原 还原前会自动写出 `pre-restore-*` 安全快照 查看或转换用 `pnpm backup:tool` 详见[更新与卸载](/guide/update#备份与还原)
+备份文件只支持 `.mzb` 二进制（带 XOR 混淆 不是加密） 旧版 `.json` 不在备份列表里 不能还原 不计入 `maxBackupFile` 也不会被自动删除 确认不需要后可手动删 还原前会自动写出 `pre-restore-*` 安全快照 查看或校验用 `pnpm backup:tool`（`inspect` / `dump` / `verify`） `dump` 导出的 JSON 仅供查看不能还原 旧版 `.json` 的迁移见[更新与卸载](/guide/update#升级前先看)
 
 ::: info 关于 TextStyle
 设成 `0` 后 修仙回复会被转成**纯文本**：去掉 `**` 标题 引用符号和 `mqqapi` 行内指令 LaTeX 彩色文本还原成普通字 `***` 变成一条 `──────────────` 分隔线 每行前面加 `│`
